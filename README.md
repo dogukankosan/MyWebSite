@@ -1,8 +1,11 @@
+
 # 🌐 MyWebSite
 
 ![License](https://img.shields.io/github/license/dogukankosan/MyWebSite)
 ![Stars](https://img.shields.io/github/stars/dogukankosan/MyWebSite)
 ![Last Commit](https://img.shields.io/github/last-commit/dogukankosan/MyWebSite)
+
+<img width="1912" height="1013" alt="myweb" src="https://github.com/user-attachments/assets/d16058e3-f411-4e10-a742-aabf3a8e3411" />
 
 > **MyWebSite**: Kişisel veya kurumsal portföy, blog ve içerik yönetimi için geliştirilmiş, mobil uyumlu ve modern bir web sitesi projesi.
 
