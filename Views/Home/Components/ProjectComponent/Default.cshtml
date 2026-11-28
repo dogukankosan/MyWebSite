@@ -19,14 +19,14 @@
                             <div class="portfolio-item py-5 border-bottom wow fadeInUp" data-wow-delay="0.1s">
                                 <div class="row g-4 align-items-center">
                                     <div class="col-xl-6">
-                                        <h2>@item.ProjectName</h2>
+                                        <h3 class="h2">@item.ProjectName</h3>
                                         <p class="display-7">@item.ProjectDescription</p>
                                     </div>
                                     <div class="col-9 col-xl-4">
                                         <div class="img-hover-zoom">
                                             @if (!string.IsNullOrEmpty(item.ImageUrl))
                                             {
-                                                <img src="@item.ImageUrl"
+                                                <img width="800" height="500" src="@item.ImageUrl"
                                                      alt="@item.ProjectName"
                                                      class="img-fluid rounded shadow-sm"
                                                      loading="lazy" decoding="async" />
@@ -34,7 +34,7 @@
                                             <div class="img-overlay">
                                                 @if (!string.IsNullOrEmpty(item.ProjectLink))
                                                 {
-                                                    <a href="@item.ProjectLink" target="_blank" class="btn btn-light">Projeye Git</a>
+                                                    <a href="@item.ProjectLink" target="_blank" rel="noopener noreferrer" title="@item.ProjectName projesine git" class="btn btn-light">Projeye Git</a>
                                                 }
                                             </div>
                                         </div>
@@ -42,7 +42,7 @@
                                     <div class="col-3 col-xl-2 text-center">
                                         @if (!string.IsNullOrEmpty(item.ProjectGithubLink))
                                         {
-                                            <a title="Githuba Git" href="@item.ProjectGithubLink" target="_blank" class="btn btn-primary btn-lg-square">
+                                            <a title="@item.ProjectName GitHub deposu" aria-label="@item.ProjectName GitHub deposu" href="@item.ProjectGithubLink" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-lg-square">
                                                 <i class="fab fa-github"></i>
                                             </a>
                                         }

@@ -1,0 +1,13 @@
+{
+  "name": "Doğukan Koşan | ERP Uzmanı & İş Zekası Analisti",
+  "short_name": "Doğukan Koşan",
+  "start_url": "/",
+  "display": "browser",
+  "lang": "tr",
+  "background_color": "#ffffff",
+  "theme_color": "#212529",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

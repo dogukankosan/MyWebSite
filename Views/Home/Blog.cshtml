@@ -218,15 +218,15 @@
         <div class="social-links mt-4" aria-label="Sosyal medya bağlantıları">
             @if (!string.IsNullOrEmpty(ViewBag.GithubLink))
             {
-                <a href="@ViewBag.GithubLink" target="_blank" aria-label="GitHub profili"><i class="bi bi-github"></i></a>
+                <a href="@ViewBag.GithubLink" target="_blank" rel="noopener noreferrer" aria-label="GitHub profili"><i class="bi bi-github"></i></a>
             }
             @if (!string.IsNullOrEmpty(ViewBag.LinkedinLink))
             {
-                <a href="@ViewBag.LinkedinLink" target="_blank" aria-label="LinkedIn profili"><i class="bi bi-linkedin"></i></a>
+                <a href="@ViewBag.LinkedinLink" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn profili"><i class="bi bi-linkedin"></i></a>
             }
             @if (!string.IsNullOrEmpty(ViewBag.InstagramLink))
             {
-                <a href="@ViewBag.InstagramLink" target="_blank" aria-label="Instagram profili"><i class="bi bi-instagram"></i></a>
+                <a href="@ViewBag.InstagramLink" target="_blank" rel="noopener noreferrer" aria-label="Instagram profili"><i class="bi bi-instagram"></i></a>
             }
         </div>
     </main>

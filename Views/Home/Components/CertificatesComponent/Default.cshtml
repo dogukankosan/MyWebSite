@@ -26,7 +26,7 @@
                                         @if (!string.IsNullOrEmpty(item.ThumbnailUrl))
                                         {
                                             <div class="img-preview-container mb-3">
-                                                <img src="@item.ThumbnailUrl"
+                                                <img width="400" height="300" src="@item.ThumbnailUrl"
                                                      alt="@item.CertificateName"
                                                      class="img-fluid rounded zoomable-thumb"
                                                      loading="lazy" decoding="async" />
@@ -37,10 +37,10 @@
                                             <div class="text-muted small mb-3">Önizleme yok</div>
                                         }
 
-                                        <h6 class="fw-bold mb-1">@item.CertificateName</h6>
+                                        <h3 class="h6 fw-bold mb-1">@item.CertificateName</h3>
                                         <p class="text-muted small mb-2">@item.CertificateDescription</p>
 
-                                        <a href="/Certificate/Download/@item.Id"
+                                        <a href="/Certificate/Download/@item.Id" title="@item.CertificateName sertifikasını indir" aria-label="@item.CertificateName sertifikasını indir"
                                            class="btn btn-outline-primary btn-sm">
                                             <i class="bi bi-download me-1"></i> İndir
                                         </a>
