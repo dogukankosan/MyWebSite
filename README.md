@@ -67,7 +67,7 @@ Script ilk kurulum için varsayılan bir yönetici hesabı ekler:
 
 ### 2. Bağlantı ayarı
 
-Bağlantı bilgisini repoya eklemeyin. Geliştirme için `appsettings.Development.json` dosyasına, sunucuda ise ortam değişkeni veya sunucudaki `appsettings.json` dosyasına yazın:
+Bağlantı bilgisini repoya eklemeyin. Geliştirme için `appsettings.Development.json` dosyasına, sunucuda ise sunucudaki `appsettings.json` dosyasına yazın:
 
 ```json
 "ConnectionStrings": {
@@ -75,12 +75,25 @@ Bağlantı bilgisini repoya eklemeyin. Geliştirme için `appsettings.Developmen
 }
 ```
 
-### 3. Ghostscript (PDF önizleme)
+### 3. Şifreleme anahtarı (SMTP şifresi)
+
+Admin panelinden kaydedilen mail şifresi AES-256-GCM ile şifrelenir. Anahtar repoda tutulmaz; 32 baytlık rastgele bir değeri Base64 olarak tanımlayın:
+
+```powershell
+$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+```
+
+- Geliştirme: `appsettings.Development.json` → `"Encryption": { "Key": "<base64>" }`
+- Sunucu: sunucudaki `appsettings.json` → aynı blok (bu dosyayı repoya göndermeyin)
+
+> Anahtar değişirse kayıtlı mail şifresi çözülemez; şifreyi panelden yeniden girin. Anahtar tanımlı değilse yeni mail şifresi kaydedilemez.
+
+### 4. Ghostscript (PDF önizleme)
 
 Sertifika PDF önizlemeleri için `Native/ghostscript/gsdll64.dll` gereklidir (repoya dahil değildir).
 [Ghostscript](https://ghostscript.com/releases/gsdnld.html) 64-bit kurulumundaki `gsdll64.dll` dosyasını bu klasöre kopyalayın.
 
-### 4. Çalıştırma
+### 5. Çalıştırma
 
 ```bash
 git clone https://github.com/dogukankosan/MyWebSite.git

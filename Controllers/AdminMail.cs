@@ -68,6 +68,13 @@ namespace MyWebSite.Controllers
                     : await HashingControl.Encrypt(adminMail.MailPassword) ?? string.Empty;
                 if (string.IsNullOrEmpty(finalPassword))
                     throw new InvalidOperationException("Mail şifresi okunamadı veya şifrelenemedi.");
+                // Upgrade a stored value from the old fixed-key format to the new configured-key format.
+                if (keepExisting && HashingControl.IsLegacyCipher(finalPassword) && HashingControl.HasKey)
+                {
+                    string? plain = await HashingControl.Decrypt(finalPassword);
+                    string? upgraded = plain == null ? null : await HashingControl.Encrypt(plain);
+                    if (upgraded != null) finalPassword = upgraded;
+                }
                 MailSender testSender = new MailSender
                 {
                     CustomSettings = new AdminMail

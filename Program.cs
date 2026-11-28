@@ -181,6 +181,11 @@ app.UseAuthorization();
 IHttpContextAccessor httpContextAccessor = app.Services.GetRequiredService<IHttpContextAccessor>();
 SQLCrud.Configure(builder.Configuration, httpContextAccessor);
 Logging.Configure(builder.Configuration, httpContextAccessor);
+// SMTP password encryption key (appsettings: Encryption:Key). Without it, existing legacy values
+// can still be read, but new mail passwords cannot be saved.
+if (!HashingControl.Configure(builder.Configuration))
+    Logging.WriteToFile("[UYARI] Encryption:Key eksik veya geçersiz",
+        "Mail şifresi kaydedilemez. 32 baytlık Base64 anahtarı sunucudaki appsettings.json dosyasına \"Encryption\": { \"Key\": \"...\" } olarak ekleyin.");
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
