@@ -11,8 +11,12 @@
 <html lang="tr">
 <head>
     <meta charset="utf-8">
-    <link rel="shortcut icon" href="~/favicon.ico" type="image/x-icon" />
-    <link rel="apple-touch-icon" sizes="180x180" href="~/apple-touch-icon.png" />
+    <link rel="icon" href="~/favicon.ico" type="image/x-icon" sizes="32x32" />
+    <link rel="apple-touch-icon" type="image/png" sizes="180x180" href="~/apple-touch-icon.png" />
+    @if (!string.IsNullOrEmpty((string?)ViewBag.Picture1))
+    {
+        <link rel="preload" as="image" href="@ViewBag.Picture1" fetchpriority="high" />
+    }
     <link rel="manifest" href="~/site.webmanifest" />
     <meta name="theme-color" content="#212529" />
     <title>@seoName | @seoTitle</title>
@@ -38,10 +42,9 @@
     <link rel="preconnect" href="https://www.googletagmanager.com">
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=Edu+TAS+Beginner:wght@400..700&family=Jost:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.4.1/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.4.1/font/bootstrap-icons.css" rel="stylesheet" media="print" onload="this.media='all'">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
-    <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.15.4/css/all.css">
+    <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" rel="stylesheet" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
     <link rel="stylesheet" href="~/userThema/lib/animate/animate.min.css" />
     <link href="~/userThema/lib/owlcarousel/assets/owl.carousel.min.css" rel="stylesheet">
@@ -68,7 +71,7 @@
             <div class="row g-0">
                 <div class="col-12 col-lg-3">
                     <div class="header-content bg-dark h-100 pt-6 pe-6 pb-6">
-                        <div class="text-start d-flex flex-column justify-content-center wow fadeInUp" data-wow-delay="0.3s">
+                        <div class="text-start d-flex flex-column justify-content-center">
                             @{
                                 string firstName = seoName.Contains(' ') ? seoName[..seoName.IndexOf(' ')] : seoName;
                             }
@@ -79,10 +82,10 @@
                 <div class="col-12 col-lg-9">
                     <div class="header-img d-flex h-100 pt-6 ps-6 pb-6">
                         <div class="row g-5">
-                            <div class="col-xl-6 wow fadeInUp" data-wow-delay="0.1s">
+                            <div class="col-xl-6">
                                 <div class="bg-light p-4" style="border-radius: 68% 32% 100% 0% / 0% 75% 25% 100%;"> <img width="600" height="600" src="@ViewBag.Picture1" class="img-fluid w-100 rounded-4 shadow-sm" style="border-radius: 68% 32% 100% 0% / 0% 75% 25% 100%;" alt="@seoName — @seoTitle" fetchpriority="high" decoding="async"> </div>
                             </div>
-                            <div class="col-xl-6 wow fadeInUp" data-wow-delay="0.3s">
+                            <div class="col-xl-6">
                                 <h1 class="display-6 mb-4">@ViewBag.AboutTitle</h1>
                                 <p class="mb-4"> @ViewBag.AboutDetails1 </p>
                                 <div class="d-flex align-items-center mb-2">
@@ -216,13 +219,13 @@
     </div>
     <div id="siteNoticeBar" class="snb-bar shadow-lg animate__animated animate__fadeInUp">
         <div class="snb-box">
-            <div class="snb-text"> <i class="bi bi-cookie text-warning fs-4"></i> <span> Bu site, kullanıcı deneyiminizi geliştirmek için <strong>çerezleri</strong> kullanır. <a href="/Cerez-Politikasi" id="snbMore" class="fw-semibold text-decoration-underline text-info">Detaylı bilgi</a> </span> </div>
+            <div class="snb-text"> <i class="bi bi-cookie text-warning fs-4"></i> <span> Bu site, kullanıcı deneyiminizi geliştirmek için <strong>çerezleri</strong> kullanır. <a href="/Cerez-Politikasi" id="snbMore" title="Çerez Politikası" class="fw-semibold text-decoration-underline text-info">Detaylı bilgi</a> </span> </div>
             <div class="snb-actions"> <button id="snbAccept" class="btn btn-success btn-sm"> <i class="bi bi-check-circle"></i> Kabul Et </button> <button id="snbDeny" class="btn btn-outline-light btn-sm"> <i class="bi bi-x-circle"></i> Reddet </button> </div>
         </div>
     </div>
     <div id="snbModal" class="snb-overlay">
         <div class="snb-modal animate__animated animate__fadeInDown">
-            <h5 class="mb-3"><i class="bi bi-shield-check text-primary"></i> Çerez Politikası</h5>
+            <p class="h5 mb-3"><i class="bi bi-shield-check text-primary"></i> Çerez Politikası</p>
             <p> Bu web sitesi, kullanıcı deneyiminizi iyileştirmek, site trafiğini analiz etmek ve hizmetlerimizi geliştirmek amacıyla çerezleri kullanmaktadır. </p>
             <p> Çerezler, cihazınıza kaydedilen küçük metin dosyalarıdır ve site tercihlerinizi hatırlamamızı sağlar. İstediğiniz zaman tarayıcı ayarlarınızdan çerezleri silebilir veya devre dışı bırakabilirsiniz. </p>
             <p> Çerezler hakkında daha fazla bilgi için <a href="/Cerez-Politikasi" title="Çerez Politikası" target="_blank" rel="noopener noreferrer" class="text-primary fw-semibold">Çerez Politikamızı</a> ziyaret edin. </p>
