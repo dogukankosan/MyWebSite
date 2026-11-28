@@ -1,0 +1,107 @@
+﻿@model AdminLoginProp
+@{
+    ViewData["Title"] = "Admin Giriş Güncelleme Sayfası";
+    Layout = "~/Views/Shared/_adminLayout.cshtml";
+}
+<style>
+    label {
+        font-weight: bold;
+    }
+</style>
+<form method="post" asp-controller="AdminKullanici" asp-action="Guncelle">
+    <br />
+    <h4>Admin Giriş Güncelleme Sayfası</h4>
+    <hr />
+    @Html.ValidationSummary(true, "", new { @class = "text-danger" })
+    <div class="form-group">
+        <label asp-for="UserName">Kullanıcı Adı: </label> <span class="text-danger">*</span>
+        <input asp-for="UserName" class="form-control"
+               required minlength="3" maxlength="50" placeholder="Kullanıcı adınızı yazınız.."
+               pattern="^[a-zA-Z0-9_.\-]+$"
+               title="Sadece harf, rakam, nokta, alt çizgi ve tire içerebilir." />
+        <span asp-validation-for="UserName" class="text-danger" style="margin-top: 5px; display: block;"></span>
+    </div>
+    <br />
+    <div class="form-group">
+        <label asp-for="Password">Şifre (değiştirmek isterseniz doldurun):</label>
+        <div class="input-group">
+            <input asp-for="Password" class="form-control"
+                   minlength="8" placeholder="Şifre isterseniz giriniz.." maxlength="150"
+                   pattern="^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9]).{8,}$"
+                   title="En az 1 büyük harf, 1 küçük harf, 1 rakam ve 1 özel karakter içermelidir." />
+            <button type="button" class="btn btn-outline-secondary" id="togglePassword">
+                <i class="fa fa-eye" id="toggleIcon"></i>
+            </button>
+        </div>
+        <span asp-validation-for="Password" class="text-danger" style="margin-top: 5px; display: block;"></span>
+    </div>
+    <br />
+    <div class="d-flex justify-content-end gap-2 mt-4">
+        <button type="submit" class="btn btn-success px-4">
+            <i class="fas fa-save me-2"></i> Güncelle
+        </button>
+        <a href="/AdminKullanici/Liste" class="btn btn-outline-secondary px-4">
+            <i class="fas fa-list me-2"></i> Listeye Dön
+        </a>
+    </div>
+
+    <style>
+        .btn {
+            transition: all 0.2s ease-in-out;
+        }
+
+            .btn:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            }
+    </style>
+</form>
+<br/>
+
+@using System.Text.Json
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+      const pwdInput =
+        document.querySelector('input#Password') ||
+        document.querySelector('input[name="Password"]') ||
+        document.querySelector('input[id$="_Password"]') ||
+        document.querySelector('input[name$=".Password"]');
+
+      const toggleBtn  = document.getElementById('togglePassword');
+      const toggleIcon = document.getElementById('toggleIcon');
+
+      if (toggleBtn && toggleIcon && pwdInput) {
+        toggleBtn.addEventListener('click', function (e) {
+          e.preventDefault();
+          const isPassword = pwdInput.getAttribute('type') === 'password';
+          pwdInput.setAttribute('type', isPassword ? 'text' : 'password');
+          toggleIcon.classList.remove('fa-eye', 'fa-eye-slash');
+          toggleIcon.classList.add(isPassword ? 'fa-eye-slash' : 'fa-eye');
+        });
+      }
+
+      const shouldLogout = @Html.Raw(JsonSerializer.Serialize(ViewBag.LogoutAfter ?? false));
+      const type         = @Html.Raw(JsonSerializer.Serialize(TempData["Type"] ?? ""));
+      const message      = @Html.Raw(JsonSerializer.Serialize(TempData["Message"] ?? ""));
+      const logoutUrl    = @Html.Raw(JsonSerializer.Serialize(
+                                                        ViewBag.LogoutUrl ?? Url.Action("Cikis", "AdminUserLogin",
+                                                            new { returnUrl = Url.Action("Panel", "AdminGiris") })));
+      if (shouldLogout) {
+        if (typeof Swal !== 'undefined') {
+          Swal.fire({
+            icon: (type === 'success') ? 'success' : 'info',
+            title: (type === 'success') ? 'Güncelleme Başarılı' : 'Bilgi',
+            text: message || '5 saniye sonra oturum kapatılacak.',
+            timer: 5000,
+            timerProgressBar: true,
+            showConfirmButton: false,
+            allowOutsideClick: false,
+            allowEscapeKey: false
+          });
+        }
+        setTimeout(function () {
+          postTo(logoutUrl);  
+        }, 5000);
+      }
+    });
+</script>

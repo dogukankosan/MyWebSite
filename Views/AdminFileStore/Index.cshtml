@@ -1,0 +1,306 @@
+﻿@model IEnumerable<MyWebSite.Models.FileListItem>
+@{
+    ViewData["Title"] = "Dosya Listesi";
+    Layout = "~/Views/Shared/_adminLayout.cshtml";
+}
+<style>
+    .actions-row {
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        flex-wrap: wrap;
+    }
+    td.no-export {
+        vertical-align: middle;
+    }
+    .toggle-btn {
+        --w: 46px;
+        --h: 24px;
+        border: 0;
+        background: transparent;
+        padding: 0;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        gap: .5rem;
+        cursor: pointer;
+    }
+
+        .toggle-btn:focus-visible {
+            outline: 2px solid #0d6efd;
+            outline-offset: 2px;
+        }
+
+    .toggle-track {
+        width: var(--w);
+        height: var(--h);
+        border-radius: 999px;
+        background: #ccc;
+        position: relative;
+        transition: background-color .2s;
+        box-shadow: inset 0 0 0 1px rgba(0,0,0,.05);
+        display: inline-block;
+        vertical-align: middle;
+    }
+
+    .toggle-knob {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: #fff;
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        transition: left .2s;
+        box-shadow: 0 1px 3px rgba(0,0,0,.2);
+    }
+
+    .toggle-btn.is-on .toggle-track {
+        background: #198754;
+    }
+
+    .toggle-btn.is-on .toggle-knob {
+        left: calc(var(--w) - 22px);
+    }
+
+</style>
+<br />
+<h4 class="card-title">Dosya Listesi</h4>
+<hr />
+<div class="row mb-2">
+    <div class="col text-right">
+        <select id="exportOptions" class="form-control form-control-sm w-100 mb-2 d-md-inline-block">
+            <option value="">Dışa Aktar</option>
+            <option value="excel">📥 Excel</option>
+            <option value="pdf">📄 PDF</option>
+            <option value="print">🖨️ Yazdır</option>
+        </select>
+    </div>
+</div>
+<div class="table-responsive">
+    <table class="table table-hover table-striped table-bordered align-middle" id="yourTableId">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Paket</th>
+                <th>Versiyon</th>
+                <th>Arşiv</th>
+                <th>Dosya</th>
+                <th>Boyut</th>
+                <th>SHA256</th>
+                <th>Yüklendi</th>
+                <th>Mod</th>
+                <th>İndirme Sayısı</th>
+                <th>Durum</th>
+                <th class="no-export">İşlemler</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model == null || !Model.Any())
+            {
+                <tr><td colspan="11" class="text-center text-muted py-4">Kayıt bulunamadı.</td></tr>
+            }
+            else
+            {
+                foreach (FileListItem i in Model)
+                {
+                    string? at = (i.ArchiveType ?? "").ToLowerInvariant();
+                    bool willBeActive = !i.IsActive;
+                    string? linkAbs = Url.Action(
+                    "PromptKv", "Download",
+                    new { packageKey = i.PackageKey, version = i.Version, fileName = i.FileNameStored },
+                    Context.Request.Scheme,
+                    Context.Request.Host.ToString()
+                    );
+                    <tr>
+                        <td>@i.Id</td>
+                        <td>@i.PackageKey</td>
+                        <td><span class="badge text-bg-secondary">@i.Version</span></td>
+                        <td>
+                            @if (at == "zip")
+                            {
+                                <span class="badge text-bg-primary">ZIP</span>
+                            }
+                            else if (at == "rar")
+                            {
+                                <span class="badge text-bg-dark">RAR</span>
+                            }
+                            else
+                            {
+                                <span class="badge text-bg-warning">?</span>
+                            }
+                        </td>
+                        <td class="text-truncate" style="max-width:260px" title="@i.FileNameStored">@i.FileNameStored</td>
+                        <td>@((i.FileSizeBytes / 1024d / 1024d).ToString("0.##")) MB</td>
+                        <td class="small text-monospace text-truncate" style="max-width:240px" title="@i.Sha256">@i.Sha256</td>
+                        <td>
+                            <span class="badge text-bg-light border">
+                                @i.UploadUtc.ToString("dd MMMM yyyy, HH:mm:ss", new System.Globalization.CultureInfo("tr-TR"))
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge text-bg-secondary">
+                                @i.LastModifiedUtc.ToString("dd MMMM yyyy, HH:mm:ss", new System.Globalization.CultureInfo("tr-TR"))
+                            </span>
+                        </td>
+                        <td><span class="badge text-bg-info">@i.DownloadCount</span></td>
+                               
+                        <td>
+                            <form asp-action="Durum" asp-controller="AdminDosya" method="post" class="d-inline mb-0">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@i.Id" />
+
+                                <button type="submit"
+                                        class="toggle-btn @(i.IsActive ? "is-on" : "")"
+                                        title="@(i.IsActive ? "Pasifleştir" : "Aktifleştir")"
+                                        aria-pressed="@(i.IsActive.ToString().ToLower())">
+                                    <span class="toggle-track">
+                                        <span class="toggle-knob"></span>
+                                    </span>
+                                    <span class="small fw-semibold @(i.IsActive ? "text-success" : "text-secondary")">
+                                        @(i.IsActive ? "Aktif" : "Pasif")
+                                    </span>
+                                </button>
+                            </form>
+                        </td>
+                        <td class="no-export">
+                            <div class="actions-row">
+                                <div class="btn-group btn-group-sm" role="group">
+                                    <a asp-action="Ham" asp-controller="AdminDosya" asp-route-id="@i.Id"
+                                       class="btn btn-success" title="Doğrudan indir (şifresiz)">
+                                        <i class="bi bi-download"></i> İndir
+                                    </a>
+                                    <form asp-action="Sil" asp-controller="AdminDosya" asp-route-id="@i.Id"
+                                          method="post" class="d-inline delete-form mb-0">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-danger" title="Sil">
+                                            <i class="bi bi-trash"></i> Sil
+                                        </button>
+                                    </form>
+                                </div>
+                                <button type="button"
+                                        class="btn btn-outline-secondary"
+                                        title="Public indirme bağlantısını kopyala"
+                                        data-link="@linkAbs"
+                                        onclick="copyLink(this)">
+                                    <i class="bi bi-link-45deg"></i>
+                                </button>
+      
+                            </div>
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>
+<div class="mt-3 d-flex">
+    <a asp-action="Yukle" asp-controller="AdminDosya" class="btn btn-primary ms-auto">
+        <i class="bi bi-cloud-upload"></i> Yükle
+    </a>
+
+</div>    <a asp-action="IndirmeLog" asp-controller="AdminDosya" class="btn btn-outline-primary ms-auto">
+    <i class="bi bi-graph-down-arrow"></i> Tüm İndirmeler Log
+</a>
+<br />
+<br />
+<br />
+<div id="tempDataMessages"
+     data-type="@TempData["Type"]"
+     data-message="@TempData["Message"]">
+</div>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+<script>
+    function copyLink(btn) {
+      const link = btn.getAttribute('data-link');
+      if (!link) return;
+      const showCopied = () => {
+        Swal.fire({
+          toast: true, position: 'top-end',
+          icon: 'success', title: 'Bağlantı kopyalandı',
+          showConfirmButton: false, timer: 1400, timerProgressBar: true
+        });
+        const original = btn.innerHTML;
+        btn.innerHTML = '<i class="bi bi-check2"></i>';
+        btn.classList.replace('btn-outline-secondary', 'btn-success');
+        setTimeout(() => {
+          btn.innerHTML = '<i class="bi bi-link-45deg"></i>';
+          btn.classList.replace('btn-success', 'btn-outline-secondary');
+        }, 1200);
+      };
+      const showError = () => {
+        Swal.fire({
+          toast: true, position: 'top-end',
+          icon: 'error', title: 'Kopyalanamadı',
+          showConfirmButton: false, timer: 1500, timerProgressBar: true
+        });
+      };
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(link).then(showCopied).catch(showError);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = link; document.body.appendChild(ta);
+        ta.select(); ta.setSelectionRange(0, 99999);
+        try { document.execCommand('copy'); showCopied(); }
+        catch { showError(); }
+        finally { document.body.removeChild(ta); }
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+      const el = document.getElementById('tempDataMessages');
+      const type = el?.dataset.type;
+      const message = el?.dataset.message;
+      if (type && message) {
+        Swal.fire({
+          icon: type === "success" ? "success" : "error",
+          title: type === "success" ? "Başarılı!" : "Hata!",
+          text: message,
+          timer: 3000,
+          showConfirmButton: false
+        });
+
+        history.replaceState({}, document.title, window.location.pathname);
+      }
+      document.querySelectorAll('.delete-form').forEach(form => {
+        form.addEventListener('submit', function (e) {
+          e.preventDefault();
+          Swal.fire({
+            title: 'Emin misiniz?',
+            text: "Bu dosya kalıcı olarak silinecek!",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Evet, sil!',
+            cancelButtonText: 'Vazgeç'
+          }).then((result) => {
+            if (result.isConfirmed) {
+              form.submit();
+            }
+          });
+        });
+      });
+    });
+</script>
+<div id="tempDataMessages"
+     data-type="@TempData["Type"]"
+     data-message="@TempData["Message"]">
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+      const el = document.getElementById('tempDataMessages');
+      const type = el?.dataset.type;
+      const message = el?.dataset.message;
+      if (type && message) {
+        Swal.fire({
+          icon: type === "success" ? "success" : "error",
+          title: type === "success" ? "Başarılı!" : "Hata!",
+          text: message,
+          timer: 3000,
+          showConfirmButton: false
+        });
+      }
+    });
+</script>

@@ -1,0 +1,82 @@
+﻿@model AdminMail
+@{
+    ViewData["Title"] = "Admin Mail Liste";
+    Layout = "~/Views/Shared/_adminLayout.cshtml";
+}
+<br />
+<h4 class="card-title">Admin Mail Sayfası</h4>
+<hr />
+<br />
+<div class="row mb-2">
+    <div class="col text-right">
+        <select id="exportOptions" class="form-control form-control-sm w-100 mb-2 d-md-inline-block">
+            <option value="">Dışa Aktar</option>
+            <option value="excel">📥 Excel</option>
+            <option value="pdf">📄 PDF</option>
+            <option value="print">🖨️ Yazdır</option>
+        </select>
+    </div>
+</div>
+<div class="table-responsive">
+    <table class="table table-hover table-striped table-bordered" id="yourTableId">
+        <thead>
+        <tr>
+            <th>#</th>
+            <th>Mail Adres</th>
+            <th>Mail Şifre</th>
+            <th>Server</th>
+            <th>Port</th>
+            <th>SSL</th>
+            <th class="no-export">İşlemler</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr>
+            <td>@Model.ID</td>
+            <td>@Model.MailAdress</td>
+            <td>***</td>
+            <td>@Model.ServerName</td>
+            <td>@Model.MailPort</td>
+                <td class="text-center">
+                    @if (Model.IsSSL)
+                    {
+                        <span class="badge bg-success px-3 py-2">
+                            <i class="bi bi-lock-fill"></i> SSL Aktif
+                        </span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-secondary px-3 py-2">
+                            <i class="bi bi-unlock"></i> Kapalı
+                        </span>
+                    }
+                </td>
+
+            <td>
+                <a class="btn btn-outline-info btn-sm" href="/AdminMail/Guncelle/@Model.ID" title="Güncelle">
+                    <i class="fa fa-pencil"></i>
+                </a>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+    <br />
+</div>   <a class="btn btn-primary" href="#" onclick="postTo('/AdminMail/TestMail'); return false;">Test Maili Gönder</a>
+<br />
+<br />
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const type = '@TempData["Type"]';
+        const message = @Html.Raw(Json.Serialize(TempData["Message"]));
+
+        if (type && message && performance.getEntriesByType("navigation")[0].type === "navigate") {
+            Swal.fire({
+                icon: type === 'success' ? 'success' : 'error',
+                title: type === 'success' ? 'Başarılı' : 'Hata',
+                text: message,
+                timer: 3000,
+                showConfirmButton: false
+            });
+        }
+    });
+</script>

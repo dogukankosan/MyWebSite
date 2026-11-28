@@ -1,0 +1,267 @@
+﻿@{
+    Layout = null;
+}
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <link rel="shortcut icon" href="~/favicon.ico" type="image/x-icon" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+    <meta http-equiv="Strict-Transport-Security" content="max-age=31536000; includeSubDomains" />
+    <meta name="referrer" content="same-origin" />
+    <title>@ViewData["Title"]</title>
+    <meta name="csrf-token" content="@Antiforgery.GetAndStoreTokens(Context).RequestToken" />
+    <script src="~/js/csrf.js" asp-append-version="true"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <!-- jQuery in <head>: view pages run inline jQuery code inside the body -->
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
+    <script src="~/lib/jquery-validation-unobtrusive/jquery.validate.unobtrusive.min.js"></script>
+    <link href="~/AdminThema/css/styles.css" rel="stylesheet" asp-append-version="true" />
+    <link href="~/AdminThema/table/style.css" rel="stylesheet" asp-append-version="true" />
+    <link href="~/adminthema/table/datatables.bootstrap4.min.css" rel="stylesheet" asp-append-version="true" />
+    <style>
+        ::selection {
+            background-color: aqua;
+            color: black;
+        }</style>
+    @* Font Awesome as webfont CSS: the JS/SVG build re-scanned the DOM and converted every icon on large tables. *@
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body class="sb-nav-fixed">
+    <nav class="sb-topnav navbar navbar-expand navbar-dark" style="background-color:#212529">
+        <a class="navbar-brand ps-3 d-flex align-items-center gap-2" href="/Admin/Anasayfa">
+            <img src="~/favicon.ico" alt="Logo" height="32" style="border-radius: 50%; object-fit: cover;" />
+            <span style="font-weight: 600;">Site Yönetim Paneli</span>
+        </a>
+
+        <button class="btn btn-link btn-sm order-1 order-lg-0 me-4 me-lg-0" id="sidebarToggle" href="#!"><i class="fas fa-bars"></i></button>
+        <ul class="navbar-nav ms-auto ms-md-0 me-3 me-lg-4">
+        </ul>
+    </nav>
+    <div id="layoutSidenav">
+        <div id="layoutSidenav_nav">
+            <nav class="sb-sidenav accordion sb-sidenav-dark" id="sidenavAccordion">
+                <div class="sb-sidenav-menu">
+                    <br />
+                    <div class="nav">
+                        <a class="nav-link collapsed" href="#" data-bs-toggle="collapse" data-bs-target="#collapseLayouts" aria-expanded="false" aria-controls="collapseLayouts">
+                            <div class="sb-nav-link-icon"><i class="fas fa-book-open"></i></div>
+                            Sayfalar
+                            <div class="sb-sidenav-collapse-arrow"><i class="fas fa-angle-down"></i></div>
+                        </a>
+                        <div class="collapse" id="collapseLayouts" aria-labelledby="headingOne" data-bs-parent="#sidenavAccordion">
+                            <nav class="sb-sidenav-menu-nested nav">
+                                <a class="nav-link" href="/AdminHakkinda/Liste">
+                                    <div class="sb-nav-link-icon"><i class="fas fa-info-circle"></i></div>
+                                    Hakkında
+                                </a>
+
+                                <a class="nav-link" href="~/AdminSosyalMedya/Liste">
+                                    <div class="sb-nav-link-icon"><i class="fas fa-share-alt"></i></div>
+                                    Sosyal Medya
+                                </a>
+
+                                <a class="nav-link" href="~/AdminEgitim/Liste">
+                                    <div class="sb-nav-link-icon"><i class="fas fa-graduation-cap"></i></div>
+                                    Eğitim
+                                </a>
+                                <a class="nav-link" href="/AdminSertifika/Liste">
+                                    <div class="sb-nav-link-icon"><i class="fas fa-certificate"></i></div>
+                                    Sertifikalar
+                                </a>
+
+                                <a class="nav-link" href="~/AdminIsHayati/Liste">
+                                    <div class="sb-nav-link-icon"><i class="fas fa-briefcase"></i></div>
+                                    İş Hayatı
+                                </a>
+
+                                <a class="nav-link" href="/AdminBeceriler/Liste">
+                                    <div class="sb-nav-link-icon"><i class="fas fa-lightbulb"></i></div>
+                                    Beceriler
+                                </a>
+
+                                <a class="nav-link" href="/AdminProje/Liste">
+                                    <div class="sb-nav-link-icon"><i class="fas fa-tasks"></i></div>
+                                    Projeler
+                                </a>  
+                                <a class="nav-link" href="/AdminIletisim/Liste">
+                                    <div class="sb-nav-link-icon"><i class="fas fa-envelope-open-text"></i></div>
+                                    İletişim
+                                </a>
+                                <a class="nav-link" href="~/Blog">
+                                    <div class="sb-nav-link-icon"><i class="fas fa-blog"></i></div>
+                                    Bloglar
+                                </a>
+
+                            </nav>
+                        </div>
+                        <a class="nav-link collapsed" href="#" data-bs-toggle="collapse" data-bs-target="#collapseSettings" aria-expanded="false" aria-controls="collapseSettings">
+                            <div class="sb-nav-link-icon"><i class="fas fa-cogs"></i></div>
+                            Ayarlar
+                            <div class="sb-sidenav-collapse-arrow"><i class="fas fa-angle-down"></i></div>
+                        </a>
+                        <div class="collapse" id="collapseSettings" aria-labelledby="headingSettings" data-bs-parent="#sidenavAccordion">
+                            <nav class="sb-sidenav-menu-nested nav">
+                                <a class="nav-link" href="/AdminMail/Liste">
+                                    <div class="sb-nav-link-icon"><i class="fas fa-envelope"></i></div>
+                                    Admin Mail Ayarları
+                                </a>
+                                <a class="nav-link" href="/AdminKullanici/Liste">
+                                    <div class="sb-nav-link-icon"><i class="fas fa-user"></i></div>
+                                    Giriş Ayarları
+                                </a>
+                                <a class="nav-link" href="/AdminIcon/Liste">
+                                    <div class="sb-nav-link-icon"><i class="fas fa-icons"></i></div>
+                                    İkonlar
+                                </a>
+                                <a class="nav-link" href="/AdminCv/Yonetim">
+                                    <div class="sb-nav-link-icon"><i class="fas fa-file-pdf"></i></div>
+                                    CV
+                                </a>
+                                <a class="nav-link" href="/AdminDosya/Liste">
+                                    <div class="sb-nav-link-icon"><i class="fas fa-download"></i></div>
+                                    Dosya Yönetimi
+                                </a>
+                                <a class="nav-link" href="/AdminHataLog/Liste">
+                                    <div class="sb-nav-link-icon"><i class="fas fa-bug"></i></div>
+                                    Admin Alınan Hata Kayıtları
+                                </a>
+                                <a class="nav-link" href="/AdminHataliGiris/Liste">
+                                    <div class="sb-nav-link-icon"><i class="fas fa-exclamation-triangle"></i></div>
+                                    Admin Hatalı Giriş
+                                </a>
+                                <a class="nav-link" href="/AdminWebLog/Liste">
+                                    <div class="sb-nav-link-icon"><i class="fas fa-user-friends"></i></div>
+                                    Siteye Giren Kişiler
+                                </a>
+                                <a class="nav-link" href="/AdminTemizlik/Temizlik">
+                                    <div class="sb-nav-link-icon"><i class="fas fa-broom"></i></div>
+                                    Temizlik
+                                </a>
+                                <a class="nav-link" href="/">
+                                    <div class="sb-nav-link-icon"><i class="fas fa-globe"></i></div>
+                                    Siteye Dön
+                                </a>
+                                <a class="nav-link" href="#" onclick="postTo('/Admin/CikisYap'); return false;">
+                                    <div class="sb-nav-link-icon"><i class="fas fa-sign-out-alt"></i></div>
+                                    Çıkış Yap
+                                </a>
+                            </nav>
+                        </div>
+                    </div>
+                </div>
+            </nav>
+        </div>
+        <div id="layoutSidenav_content">
+            <main>
+                <div class="container-fluid px-4" style="  background-color: white;">
+                    @RenderBody()
+                </div>
+            </main>
+            <footer class="py-4 bg-light mt-auto">
+                <div class="container-fluid px-4">
+                    <div class="d-flex align-items-center justify-content-between small">
+                        <div class="text-muted" style="font-size:small">Copyright &copy; Doğukan Koşan @DateTime.Now.Year</div>
+                    </div>
+                </div>
+            </footer>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous" defer></script>
+    <script src="~/AdminThema/js/scripts.js" defer></script>
+    <script src="/adminThema/table/jquery.dataTables.min.js"></script>
+    <script src="/adminThema/table/dataTables.bootstrap4.min.js"></script>
+    <script src="/adminThema/table/datatable-basic.min.js"></script>
+    <script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
+    <script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
+    <script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.print.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"></script>
+<script>
+        $(document).ready(function () {
+            // Export buttons only on pages that have the shared data table.
+            if (!$('#yourTableId').length) return;
+            const titleText = $('h4.card-title').text().trim();
+            const table = $('#yourTableId').DataTable();
+            new $.fn.dataTable.Buttons(table, {
+                buttons: [
+                    {
+                        extend: 'excelHtml5',
+                        className: 'buttons-excel',
+                        text: 'Excel',
+                        filename: titleText.replace(/\s+/g, '_') + '_rapor',
+                        title: titleText,
+                        exportOptions: {
+                            columns: ':not(.no-export)'
+                        }
+
+                    },
+                    {
+                        extend: 'pdfHtml5',
+                        className: 'buttons-pdf',
+                        text: 'PDF',
+                        orientation: 'landscape',
+                        pageSize: 'A4',
+                        filename: titleText.replace(/\s+/g, '_') + '_rapor',
+                        title: titleText,
+                        exportOptions: {
+                            columns: ':not(.no-export)'
+                        }
+                    },
+                    {
+                        extend: 'print',
+                        className: 'buttons-print',
+                        text: 'Yazdır',
+                        title: titleText,
+                        exportOptions: {
+                            columns: ':not(.no-export)'
+                        }
+                    }
+                ]
+            });
+            $('#exportOptions').on('change', function () {
+                const val = this.value;
+                if (val === 'excel') table.button('.buttons-excel').trigger();
+                else if (val === 'pdf') table.button('.buttons-pdf').trigger();
+                else if (val === 'print') table.button('.buttons-print').trigger();
+                this.selectedIndex = 0;
+            });
+        });
+    </script>
+<script>
+        // Pages can pass extra options (e.g. ajax + deferRender for large lists) via window.dtOptions.
+        $('#yourTableId').DataTable(Object.assign({
+            responsive: true,
+            language: {
+                "sDecimal": ",",
+                "sEmptyTable": "Tabloda herhangi bir veri mevcut değil",
+                "sInfo": "_TOTAL_ kayıttan _START_ - _END_ arası gösteriliyor",
+                "sInfoEmpty": "Kayıt yok",
+                "sInfoFiltered": "(_MAX_ kayıt içerisinden filtrelendi)",
+                "sInfoPostFix": "",
+                "sInfoThousands": ".",
+                "sLengthMenu": "Sayfada _MENU_ kayıt göster",
+                "sLoadingRecords": "Yükleniyor...",
+                "sProcessing": "İşleniyor...",
+                "sSearch": "Ara:",
+                "sZeroRecords": "Eşleşen kayıt bulunamadı",
+                "oPaginate": {
+                    "sFirst": "İlk",
+                    "sLast": "Son",
+                    "sNext": "Sonraki",
+                    "sPrevious": "Önceki"
+                },
+                "oAria": {
+                    "sSortAscending": ": artan sütun sıralamasını aktifleştir",
+                    "sSortDescending": ": azalan sütun sıralamasını aktifleştir"
+                }
+            }
+        }, window.dtOptions || {}));
+    </script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /d/
+Disallow: /Certificate/
+
+Sitemap: https://dogukankosan.com/sitemap.xml

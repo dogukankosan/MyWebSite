@@ -1,0 +1,163 @@
+﻿@model About
+@{
+    ViewData["Title"] = "Admin Hakkında Güncelle";
+    Layout = "~/Views/Shared/_adminLayout.cshtml";
+}
+<br />
+<form id="aboutForm" enctype="multipart/form-data" method="post" class="p-3 bg-light rounded shadow-sm">
+    <h4 class="mb-4">Hakkında Güncelleme Sayfası</h4>
+    <hr />
+    <input type="hidden" name="ExistingPicture1" value="@ViewBag.Picture1" />
+    <input type="hidden" name="ExistingPicture2" value="@ViewBag.Picture2" />
+
+    <div class="form-group mb-3">
+        <label for="Picture1">Resim 1 Seçiniz: <span style="color:red;">*</span></label>
+        <input type="file" class="form-control" name="Picture1" id="Picture1" accept="image/*" @(ViewBag.Picture1 == null ? "required" : "") />
+        <small class="form-text text-muted">Profil veya tanıtım resmi</small>
+        <div class="mt-2">
+            <img id="preview1" src="@ViewBag.Picture1" width="60" height="60" class="border rounded" alt="Resim 1" />
+        </div>
+    </div>
+
+    <div class="form-group mb-3">
+        <label for="Picture2">Resim 2 Seçiniz: <span style="color:red;">*</span></label>
+        <input type="file" class="form-control" name="Picture2" id="Picture2" accept="image/*" @(ViewBag.Picture2 == null ? "required" : "") />
+        <small class="form-text text-muted">İkinci tanıtım görseli</small>
+        <div class="mt-2">
+            <img id="preview2" src="@ViewBag.Picture2" width="60" height="60" class="border rounded" alt="Resim 2" />
+        </div>
+    </div>
+
+    <div class="form-group mb-3">
+        <label>Ünvan: <span style="color:red;">*</span></label>
+        <input type="text" class="form-control" name="AboutTitle" value="@Model.AboutTitle"
+               required minlength="2" maxlength="100" pattern="^[^\d]*$"
+               placeholder="Örn: Yazılım Mühendisi, Proje Yöneticisi">
+        <span id="AboutTitleError" class="text-danger mt-1 d-block"></span>
+    </div>
+
+    <div class="form-group mb-3">
+        <label>Hakkında Detay 1: <span style="color:red;">*</span></label>
+        <textarea class="form-control" name="AboutDetails1" required minlength="5" rows="4"
+                  placeholder="Kendiniz veya firmanız hakkında kısa bir açıklama giriniz.">@Model.AboutDetails1</textarea>
+        <span id="AboutDetails1Error" class="text-danger mt-1 d-block"></span>
+    </div>
+
+    <div class="form-group mb-3">
+        <label>Adres: <span style="color:red;">*</span></label>
+        <input type="text" class="form-control" name="AboutAdress" value="@Model.AboutAdress"
+               required minlength="5" maxlength="100"
+               placeholder="Örn: İstanbul, Silivri, Mustafa Kemal Mah. No:12">
+        <span id="AboutAdressError" class="text-danger mt-1 d-block"></span>
+    </div>
+
+    <div class="form-group mb-3">
+        <label>Mail: <span style="color:red;">*</span></label>
+        <input type="email" class="form-control" name="AboutMail" value="@Model.AboutMail"
+               required maxlength="75"
+               placeholder="Örn: admin@dogukankosan.com">
+        <span id="AboutMailError" class="text-danger mt-1 d-block"></span>
+    </div>
+
+    <div class="form-group mb-3">
+        <label>Telefon: <span style="color:red;">*</span></label>
+        <input type="tel" class="form-control" name="AboutPhone" value="@Model.AboutPhone"
+               required pattern="^[0-9\+\-\(\)\s]*$" minlength="10" maxlength="20"
+               placeholder="Örn: +90 (545) 511 11 34">
+        <span id="AboutPhoneError" class="text-danger mt-1 d-block"></span>
+    </div>
+
+    <div class="form-group mb-3">
+        <label>Web Site: <span style="color:red;">*</span></label>
+        <input type="text" class="form-control" name="AboutWebSite" value="@Model.AboutWebSite"
+               required minlength="4" maxlength="75"
+               placeholder="Örn: dogukankosan.com">
+        <span id="AboutWebSiteError" class="text-danger mt-1 d-block"></span>
+    </div>
+
+    <div class="form-group mb-3">
+        <label>İsim: <span style="color:red;">*</span></label>
+        <input type="text" class="form-control" name="AboutName" value="@Model.AboutName"
+               required minlength="2" maxlength="75" pattern="^[^\d]*$"
+               placeholder="Örn: Doğukan Koşan">
+        <span id="AboutNameError" class="text-danger mt-1 d-block"></span>
+    </div>
+
+    <div class="form-group mb-3">
+        <label>Hakkında Detay 2: <span style="color:red;">*</span></label>
+        <textarea class="form-control" name="AboutDetails2" required minlength="5" rows="4"
+                  placeholder="Ek açıklama veya detaylı bilgilendirme metni giriniz.">@Model.AboutDetails2</textarea>
+        <span id="AboutDetails2Error" class="text-danger mt-1 d-block"></span>
+    </div>
+
+    <div class="form-group mb-3">
+        <label>Google Harita Embed (iframe): <span style="color:red;">*</span></label>
+        <textarea class="form-control" name="IFrameAdress" required minlength="50" rows="4"
+                  placeholder="Google Maps iframe kodunu buraya yapıştırın.">@Model.IFrameAdress</textarea>
+        <span id="IFrameAdressError" class="text-danger mt-1 d-block"></span>
+    </div>
+
+    <span id="resultsucc" class="text-danger mb-3 d-block"></span>
+
+    <div class="d-flex justify-content-end gap-2 mt-4">
+        <button type="submit" class="btn btn-success px-4">
+            <i class="fas fa-save me-2"></i> Güncelle
+        </button>
+        <a href="/AdminHakkinda/Liste" class="btn btn-outline-secondary px-4">
+            <i class="fas fa-list me-2"></i> Listeye Dön
+        </a>
+    </div>
+</form>
+<br />
+
+<script>
+    $(document).ready(function () {
+        $('#aboutForm').submit(function (event) {
+            event.preventDefault();
+            $('.text-danger').html('');
+            var formData = new FormData(this);
+            $.ajax({
+                url: '@Url.Action("Guncelle", "AdminHakkinda")',
+                type: 'POST',
+                data: formData,
+                contentType: false,
+                processData: false,
+                success: function (response) {
+                    if (response.success) {
+                        sessionStorage.setItem("updated", "1");
+                        window.location.href = response.redirectUrl;
+                    } else if (response.errors) {
+                        for (const key in response.errors) {
+                            const errorElement = $('#' + key + 'Error');
+                            if (errorElement.length) {
+                                errorElement.text(response.errors[key]);
+                            } else {
+                                $('#resultsucc').html('<div class="alert alert-danger">' + response.errors[key] + '</div>');
+                            }
+                        }
+                    } else {
+                        $('#resultsucc').html('<div class="alert alert-danger">Bilinmeyen bir hata oluştu.</div>');
+                    }
+                },
+                error: function () {
+                    $('#resultsucc').html('<div class="alert alert-danger">Sunucu hatası oluştu. Lütfen tekrar deneyin.</div>');
+                }
+            });
+        });
+        function previewImage(input, targetId) {
+            if (input.files && input.files[0]) {
+                var reader = new FileReader();
+                reader.onload = function (e) {
+                    document.getElementById(targetId).src = e.target.result;
+                };
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+        $('#Picture1').change(function () {
+            previewImage(this, 'preview1');
+        });
+        $('#Picture2').change(function () {
+            previewImage(this, 'preview2');
+        });
+    });
+</script>

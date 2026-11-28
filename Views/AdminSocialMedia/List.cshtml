@@ -1,0 +1,81 @@
+﻿@model SocialMedia
+@{
+    ViewData["Title"] = "Admin Sosyal Medya Liste";
+    Layout = "~/Views/Shared/_adminLayout.cshtml";
+}
+<br />
+<h4 class="card-title">Sosyal Medya Bilgileri</h4>
+<hr />
+<br />
+<div class="row mb-2">
+    <div class="col text-right">
+        <select id="exportOptions" class="form-control form-control-sm w-100 mb-2 d-md-inline-block">
+            <option value="">Dışa Aktar</option>
+            <option value="excel">📥 Excel</option>
+            <option value="pdf">📄 PDF</option>
+            <option value="print">🖨️ Yazdır</option>
+        </select>
+    </div>
+</div>
+<div class="table-responsive">
+    <table class="table table-bordered table-hover table-striped" id="yourTableId">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th><i class="text-primary"></i> Facebook</th>
+                <th><i class="text-dark"></i> Github</th>
+                <th><i class="text-danger"></i> Instagram</th>
+                <th><i class="text-info"></i> Linkedin</th>
+                <th class="no-export">İşlemler</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>@Model.ID</td>
+                <td>
+                    <a href="@Model.FacebookLink" class="text-primary" target="_blank">
+                        <i class="fab fa-facebook"></i> <u>@Model.FacebookLink</u>
+                    </a>
+                </td>
+                <td>
+                    <a href="@Model.GithubLink" class="text-dark" target="_blank">
+                        <i class="fab fa-github"></i> <u>@Model.GithubLink</u>
+                    </a>
+                </td>
+                <td>
+                    <a href="@Model.InstagramLink" class="text-danger" target="_blank">
+                        <i class="fab fa-instagram"></i> <u>@Model.InstagramLink</u>
+                    </a>
+                </td>
+                <td>
+                    <a href="@Model.LinkedinLink" class="text-info" target="_blank">
+                        <i class="fab fa-linkedin"></i> <u>@Model.LinkedinLink</u>
+                    </a>
+                </td>
+                <td>
+                    <a class="btn btn-outline-info btn-sm" href="/AdminSosyalMedya/Guncelle" title="Düzenle">
+                        <i class="fa fa-pencil-alt"></i>
+                    </a>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const type = '@TempData["Type"]';
+        const message = @Html.Raw(Json.Serialize(TempData["Message"]));
+
+        if (type && message && performance.getEntriesByType("navigation")[0].type === "navigate") {
+            Swal.fire({
+                icon: type === 'success' ? 'success' : 'error',
+                title: type === 'success' ? 'Başarılı' : 'Hata',
+                text: message,
+                timer: 3000,
+                showConfirmButton: false
+            });
+        }
+    });
+</script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />

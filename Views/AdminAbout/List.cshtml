@@ -1,0 +1,139 @@
+﻿@model About
+@{
+    ViewData["Title"] = "Admin Hakkinda Liste";
+    Layout = "~/Views/Shared/_adminLayout.cshtml";
+}
+<br />
+<title>Hakkında</title>
+<h4 class="card-title">Hakkında Bilgileri</h4>
+<hr />
+<div class="row mb-2">
+    <div class="col text-right">
+        <select id="exportOptions" class="form-control form-control-sm w-100 mb-2 d-md-inline-block">
+            <option value="">Dışa Aktar</option>
+            <option value="excel">📥 Excel</option>
+            <option value="pdf">📄 PDF</option>
+            <option value="print">🖨️ Yazdır</option>
+        </select>
+    </div>
+</div>
+<div class="table-responsive">
+    <table class="table table-hover table-striped table-bordered align-middle text-center" id="yourTableId">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Ünvan</th>
+                <th>Resim 1</th>
+                <th>Hakkında Detay 1</th>
+                <th>Adres</th>
+                <th>Mail</th>
+                <th>Telefon</th>
+                <th>Web Site</th>
+                <th>Resim 2</th>
+                <th>İsim</th>
+                <th>Hakkında Detay 2</th>
+                <th>Harita</th>
+                <th class="no-export">İşlemler</th>
+            </tr>
+        </thead>
+        <tbody>
+            @{
+                string phoneDigits = new string(Model.AboutPhone?.Where(char.IsDigit).ToArray());
+                string whatsappUrl = "https://wa.me/90" + phoneDigits;
+                string website = Model.AboutWebSite?.StartsWith("http") == true
+                ? Model.AboutWebSite
+                : "https://" + Model.AboutWebSite;
+            }
+            <tr>
+                <td>@Model.ID</td>
+                <td>@Model.AboutTitle</td>
+                <td>
+                    <img src="@ViewBag.Picture1" width="50" height="50" class="img-thumbnail previewable"
+                         alt="Resim 1" data-full="@ViewBag.Picture1" style="cursor:pointer;" />
+                </td>
+                <td>@Model.AboutDetails1</td>
+                <td>@Model.AboutAdress</td>
+                <td>
+                    <a href="mailto:@Model.AboutMail" class="text-primary" target="_blank">
+                        <i class="fa fa-envelope"></i> <u>@Model.AboutMail</u>
+                    </a>
+                </td>
+                <td>
+                    <a href="@whatsappUrl" target="_blank" class="text-success">
+                        <i class="fab fa-whatsapp"></i> <u>@Model.AboutPhone</u>
+                    </a>
+                </td>
+                <td>
+                    <a href="@website" class="text-info" target="_blank">
+                        <i class="fa fa-globe"></i> <u>@Model.AboutWebSite</u>
+                    </a>
+                </td>
+                <td>
+                    <img src="@ViewBag.Picture2" width="50" height="50" class="img-thumbnail previewable"
+                         alt="Resim 2" data-full="@ViewBag.Picture2" style="cursor:pointer;" />
+                </td>
+                <td>@Model.AboutName</td>
+                <td>@Model.AboutDetails2</td>
+                <td>
+                    <iframe class="rounded w-100" style="height: 400px;" src="@Model.IFrameAdress"
+                            allowfullscreen="" loading="lazy"
+                            referrerpolicy="no-referrer-when-downgrade"></iframe>
+                </td>
+                <td>
+                    <a href="/AdminHakkinda/Guncelle/@Model.ID" class="btn btn-outline-info btn-sm" title="Düzenle">
+                        <i class="fa fa-pencil"></i>
+                    </a>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+<div id="tempDataMessages"
+     data-type="@TempData["Type"]"
+     data-message="@TempData["Message"]">
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.previewable').forEach(img => {
+            img.addEventListener('click', function () {
+                const fullUrl = this.getAttribute('data-full');
+                Swal.fire({
+                    title: this.getAttribute('alt'),
+                    imageUrl: fullUrl,
+                    imageAlt: this.getAttribute('alt'),
+                    showConfirmButton: false,
+                    background: '#f9f9f9',
+                    width: 'auto',
+                    padding: '1rem',
+                    customClass: { image: 'rounded shadow-sm' }
+                });
+            });
+        });
+        const el = document.getElementById('tempDataMessages');
+        if (!el) return;
+        const type = el.getAttribute('data-type');
+        const message = el.getAttribute('data-message');
+        const fromUpdate = sessionStorage.getItem("updated");
+        if (type && message && type === "success" && fromUpdate === "1") {
+            Swal.fire({
+                icon: 'success',
+                title: 'Başarılı!',
+                text: message,
+                timer: 3000,
+                showConfirmButton: false
+            });
+            sessionStorage.removeItem("updated");
+        }
+        if (type && message && type === "error") {
+            Swal.fire({
+                icon: 'error',
+                title: 'Hata!',
+                text: message,
+                timer: 3000,
+                showConfirmButton: false
+            });
+        }
+    });
+</script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />

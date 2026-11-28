@@ -1,0 +1,164 @@
+﻿@model List<Contacts>
+@{
+    ViewData["Title"] = "Admin İletişim Liste";
+    Layout = "~/Views/Shared/_adminLayout.cshtml";
+    string NormalizePhone(string rawPhone)
+    {
+        if (string.IsNullOrWhiteSpace(rawPhone)) return "";
+        string digitsOnly = new string(rawPhone.Where(char.IsDigit).ToArray());
+        return digitsOnly;
+    }
+}
+<br />
+<h4 class="card-title">İletişim Mesajları</h4>
+<hr />
+
+<div class="row mb-2">
+    <div class="col text-right">
+        <select id="exportOptions" class="form-control form-control-sm w-100 mb-2 d-md-inline-block">
+            <option value="">Dışa Aktar</option>
+            <option value="excel">📥 Excel</option>
+            <option value="pdf">📄 PDF</option>
+            <option value="print">🖨️ Yazdır</option>
+        </select>
+    </div>
+</div>
+
+<div class="table-responsive">
+    <table id="yourTableId" class="table table-striped table-bordered table-hover align-middle">
+        <thead class="table-light">
+            <tr>
+                <th>#</th>
+                <th>İsim</th>
+                <th>Mail</th>
+                <th>Telefon</th>
+                <th>Konu</th>
+                <th>Mesaj</th>
+                <th>Tarih</th>
+                <th>IP Adres</th>
+                <th>Konum</th>
+                <th>Bilgi</th>
+                <th class="no-export">Sil</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model != null && Model.Any())
+            {
+                foreach (Contacts item in Model)
+                {
+                    string normalizedPhone = NormalizePhone(item.ContactPhone);
+                    string wp = "https://wa.me/" + normalizedPhone;
+
+                    <tr>
+                        <td>@item.ID</td>
+                        <td>@item.ContactName</td>
+                        <td>
+                            <a href="mailto:@item.ContactMail" class="text-primary text-decoration-none">
+                                <i class="bi bi-envelope"></i> @item.ContactMail
+                            </a>
+                        </td>
+                        <td>
+                            <a href="@wp" class="text-success text-decoration-none" target="_blank">
+                                <i class="bi bi-whatsapp"></i> @item.ContactPhone
+                            </a>
+                        </td>
+                        <td>@item.ContactSubject</td>
+                        <td style="white-space: pre-wrap; word-break: break-word;">@item.ContactMessage</td>
+                        <td>@item.CreateDate.ToString("dd MMMM yyyy HH:mm:ss", new System.Globalization.CultureInfo("tr-TR"))</td>
+                        <td>@item.IPAdress</td>
+                        <td>@item.UserGeo</td>
+                        <td>@item.UserInfo</td>
+                        <td class="text-center">
+                            <button class="btn btn-outline-danger btn-sm" onclick="confirmDelete('@item.ID')">
+                                <i class="fa fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                }
+            }
+            else
+            {
+                <tr>
+                    <td colspan="11" class="text-center text-muted py-3">Henüz kayıt bulunamadı.</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+<div id="tempDataMessages"
+     data-type="@TempData["Type"]"
+     data-message="@TempData["Message"]">
+</div>
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+
+
+<style>
+    table {
+        font-size: 0.9rem;
+    }
+
+    tr:hover {
+        background-color: #f8f9fa;
+        transition: 0.2s ease-in-out;
+    }
+
+    .btn-outline-danger {
+        transition: 0.2s ease;
+    }
+
+        .btn-outline-danger:hover {
+            background-color: #dc3545;
+            color: #fff;
+        }
+</style>
+
+<script>
+
+    function confirmDelete(id) {
+        Swal.fire({
+            title: 'Emin misiniz?',
+            text: "Bu iletişim kaydı silinecek!",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#6c757d',
+            confirmButtonText: 'Evet, sil!',
+            cancelButtonText: 'İptal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                sessionStorage.setItem("updated", "1");
+                postTo('/AdminIletisim/Sil/' + id);
+            }
+        });
+    }
+    document.addEventListener('DOMContentLoaded', function () {
+        const el = document.getElementById('tempDataMessages');
+        if (!el) return;
+        const type = el.getAttribute('data-type');
+        const message = el.getAttribute('data-message');
+        const fromUpdate = sessionStorage.getItem("updated");
+
+        if (type && message && type === "success" && fromUpdate === "1") {
+            Swal.fire({
+                icon: 'success',
+                title: 'Başarılı!',
+                text: message,
+                timer: 2500,
+                showConfirmButton: false
+            });
+            sessionStorage.removeItem("updated");
+        }
+
+        if (type && message && type === "error") {
+            Swal.fire({
+                icon: 'error',
+                title: 'Hata!',
+                text: message,
+                timer: 2500,
+                showConfirmButton: false
+            });
+        }
+    });
+</script>

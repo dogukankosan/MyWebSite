@@ -1,0 +1,103 @@
+﻿@model List<Projects>
+
+<div class="container-fluid" id="pigraPortfolio">
+    <div class="container">
+        <div class="row g-0">
+            <div class="col-lg-3">
+                <div class="portfolio-header h-100 bg-dark pt-6 pe-6 pb-6">
+                    <div class="text-start d-flex flex-column justify-content-center wow fadeInUp" data-wow-delay="0.1s">
+                        <h2 class="display-6 text-white mb-0">Projelerim</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-9">
+                <div class="portfolio-content h-100 pt-6 ps-6 pb-6">
+                    @if (Model != null && Model.Any())
+                    {
+                        @foreach (Projects item in Model)
+                        {
+                            <div class="portfolio-item py-5 border-bottom wow fadeInUp" data-wow-delay="0.1s">
+                                <div class="row g-4 align-items-center">
+                                    <div class="col-xl-6">
+                                        <h2>@item.ProjectName</h2>
+                                        <p class="display-7">@item.ProjectDescription</p>
+                                    </div>
+                                    <div class="col-9 col-xl-4">
+                                        <div class="img-hover-zoom">
+                                            @if (!string.IsNullOrEmpty(item.ImageUrl))
+                                            {
+                                                <img src="@item.ImageUrl"
+                                                     alt="@item.ProjectName"
+                                                     class="img-fluid rounded shadow-sm"
+                                                     loading="lazy" decoding="async" />
+                                            }
+                                            <div class="img-overlay">
+                                                @if (!string.IsNullOrEmpty(item.ProjectLink))
+                                                {
+                                                    <a href="@item.ProjectLink" target="_blank" class="btn btn-light">Projeye Git</a>
+                                                }
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-3 col-xl-2 text-center">
+                                        @if (!string.IsNullOrEmpty(item.ProjectGithubLink))
+                                        {
+                                            <a title="Githuba Git" href="@item.ProjectGithubLink" target="_blank" class="btn btn-primary btn-lg-square">
+                                                <i class="fab fa-github"></i>
+                                            </a>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <div class="text-center py-5 wow fadeInUp" data-wow-delay="0.2s">
+                            <i class="fa fa-folder-open fa-3x text-muted mb-3"></i>
+                            <h5 class="text-muted fw-semibold">Henüz proje eklenmemiş.</h5>
+                            <p class="text-secondary small">Yeni projeler eklendiğinde burada görüntülenecek.</p>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .img-hover-zoom {
+        position: relative;
+        overflow: hidden;
+        border-radius: 8px;
+    }
+
+        .img-hover-zoom img {
+            display: block;
+            width: 100%;
+            height: auto;
+            transition: transform 0.5s ease;
+        }
+
+        .img-hover-zoom:hover img {
+            transform: scale(1.1);
+        }
+
+    .img-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.5);
+        opacity: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: opacity 0.4s ease;
+    }
+
+    .img-hover-zoom:hover .img-overlay {
+        opacity: 1;
+    }
+</style>
