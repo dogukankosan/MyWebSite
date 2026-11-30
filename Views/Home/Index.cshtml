@@ -1,11 +1,16 @@
-﻿@{
+﻿@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@{
     // Declared outside <head>/<body> (tag helpers scope their own blocks) so the whole page can use them.
     // Fallbacks keep the page valid even if the About data could not be loaded.
-    string seoName = (string?)ViewBag.AboutName ?? "Doğukan Koşan";
-    string seoTitle = (string?)ViewBag.AboutTitle ?? "ERP Uzmanı & İş Zekası Analisti";
-    string siteRoot = $"https://{Context.Request.Host}/";
-    string seoDescription = $"{seoName} — ERP uzmanı, iş zekası ve raporlama analisti. SQL Server, T-SQL, C# ve Excel VBA ile veri analizi, raporlama ve yazılım çözümleri.";
-    string seoImage = !string.IsNullOrEmpty((string?)ViewBag.Picture1) ? $"https://{Context.Request.Host}{ViewBag.Picture1}" : $"{siteRoot}userThema/img/my1.jpeg";
+    string seoName = (string?)ViewBag.AboutName ?? string.Empty;
+    string seoTitle = (string?)ViewBag.AboutTitle ?? string.Empty;
+    string siteRoot = $"{MyWebSite.Classes.SiteInfo.BaseUrl}/";
+    // Description from the About texts (admin-editable); ~155 chars is what search engines show.
+    string aboutText = System.Text.RegularExpressions.Regex.Replace((string?)ViewBag.AboutDetails1 ?? string.Empty, @"\s+", " ").Trim();
+    string seoDescription = $"{seoName} — {seoTitle}. {aboutText}";
+    if (seoDescription.Length > 160) seoDescription = seoDescription[..seoDescription.LastIndexOf(' ', 157)] + "…";
+    string gaId = Configuration["Analytics:GoogleTagId"] ?? string.Empty;
+    string seoImage = !string.IsNullOrEmpty((string?)ViewBag.Picture1) ? $"{MyWebSite.Classes.SiteInfo.BaseUrl}{ViewBag.Picture1}" : $"{siteRoot}userThema/img/my1.jpeg";
 }
 <!DOCTYPE html>
 <html lang="tr">
@@ -36,23 +41,28 @@
     <meta name="twitter:title" content="@seoName | @seoTitle" />
     <meta name="twitter:description" content="@seoDescription" />
     <meta name="twitter:image" content="@seoImage" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-    <link rel="preconnect" href="https://www.googletagmanager.com">
-    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=Edu+TAS+Beginner:wght@400..700&family=Jost:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.4.1/font/bootstrap-icons.css" rel="stylesheet" media="print" onload="this.media='all'">
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
-    <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" rel="stylesheet" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-    <link rel="stylesheet" href="~/userThema/lib/animate/animate.min.css" />
-    <link href="~/userThema/lib/owlcarousel/assets/owl.carousel.min.css" rel="stylesheet">
-    <link href="~/userThema/css/bootstrap.min.css" rel="stylesheet">
-    <link href="~/userThema/css/style.css" rel="stylesheet" asp-append-version="true">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" />
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-DX52B81E6M"></script>
-    <script> window.dataLayer = window.dataLayer || []; function gtag() { dataLayer.push(arguments); } gtag('js', new Date()); gtag('config', 'G-DX52B81E6M'); </script>
+    <link rel="preload" as="font" type="font/woff2" href="/vendor/fonts/Inter-normal-latin.woff2" crossorigin>
+    <link rel="stylesheet" href="~/bundles/site-critical.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/userThema/css/style.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/bundles/site-deferred.css" asp-append-version="true" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="~/bundles/site-deferred.css" asp-append-version="true"></noscript>
+    @if (!string.IsNullOrWhiteSpace(gaId))
+    {
+    <script>
+        // Google Analytics loads only after cookie consent (KVKK/GDPR); "Reddet" keeps it off.
+        window.dataLayer = window.dataLayer || []; function gtag() { dataLayer.push(arguments); }
+        window.loadAnalytics = function () {
+            if (window.gaLoaded) return; window.gaLoaded = true;
+            var s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=@gaId'; document.head.appendChild(s);
+            gtag('js', new Date()); gtag('config', '@gaId');
+        };
+        if (localStorage.getItem('cookieAccepted') === 'true') window.loadAnalytics();
+    </script>
+    }
+    else
+    {
+    <script>window.loadAnalytics = function () { };</script>
+    }
 </head>
 <body>
     @{
@@ -189,7 +199,12 @@
                                 </div>
                                 @await Component.InvokeAsync("ContactUserComponent") <br />
                                 <div class="col-12 wow fadeInUp" data-wow-delay="0.5s">
-                                    <div class="rounded"> <iframe class="rounded w-100" loading="lazy" referrerpolicy="no-referrer-when-downgrade" style="height: 400px; width: 100%; border:0;" src="@ViewBag.IFrameAdress" allowfullscreen> </iframe> </div>
+                                    <div class="rounded map-consent d-flex flex-column justify-content-center align-items-center text-center bg-light p-4" style="height: 400px;" data-src="@ViewBag.IFrameAdress">
+                                        @* Google Maps sets third-party cookies: load only on request (KVKK). *@
+                                        <i class="fas fa-map-marker-alt fa-2x text-primary mb-3"></i>
+                                        <p class="mb-3 small">Harita Google Haritalar üzerinden yüklenir; açtığınızda Google çerez kullanabilir.</p>
+                                        <button type="button" class="btn btn-primary btn-sm map-consent-btn">Haritayı göster</button>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -208,7 +223,7 @@
                                 <div class="d-flex justify-content-center flex-wrap gap-2"> <a class="btn btn-light btn-md-square" href="@ViewBag.FacebookLink" target="_blank" rel="noopener" aria-label="Facebook"> <i class="fab fa-facebook-f"></i> </a> <a class="btn btn-light btn-md-square" href="@ViewBag.GithubLink" target="_blank" rel="noopener" aria-label="GitHub"> <i class="fab fa-github"></i> </a> <a class="btn btn-light btn-md-square" href="@ViewBag.InstagramLink" target="_blank" rel="noopener" aria-label="Instagram"> <i class="fab fa-instagram"></i> </a> <a class="btn btn-light btn-md-square" href="@ViewBag.LinkedinLink" target="_blank" rel="noopener" aria-label="LinkedIn"> <i class="fab fa-linkedin"></i> </a> </div>
                             </div>
                             <div class="col-12 text-center text-body mt-3 small">
-                                <span class="d-block mb-1 text-light"> Tüm Hakları Saklıdır &copy; @DateTime.Now.Year — Tasarlayan <a class="border-bottom text-white" href="@ViewBag.GithubLink" target="_blank" rel="noopener noreferrer">Doğukan Koşan</a> </span>
+                                <span class="d-block mb-1 text-light"> Tüm Hakları Saklıdır &copy; @DateTime.Now.Year — Tasarlayan <a class="border-bottom text-white" href="@ViewBag.GithubLink" target="_blank" rel="noopener noreferrer">@seoName</a> </span>
                                 <div class="d-flex justify-content-center flex-wrap gap-3 mt-2"> <a href="/Cerez-Politikasi" class="text-decoration-none text-secondary"> 🍪 Çerez Politikası </a> <a href="/Gizlilik-Politikasi" class="text-decoration-none text-secondary"> 🔒 Gizlilik Politikası </a> <a href="/" class="text-decoration-none text-secondary"> 🏠 Ana Sayfa </a> </div>
                             </div>
                         </div>
@@ -217,33 +232,24 @@
             </div>
         </div>
     </div>
-    <div id="siteNoticeBar" class="snb-bar shadow-lg animate__animated animate__fadeInUp">
+    <div id="siteNoticeBar" class="snb-bar shadow-lg animated fadeInUp">
         <div class="snb-box">
-            <div class="snb-text"> <i class="bi bi-cookie text-warning fs-4"></i> <span> Bu site, kullanıcı deneyiminizi geliştirmek için <strong>çerezleri</strong> kullanır. <a href="/Cerez-Politikasi" id="snbMore" title="Çerez Politikası" class="fw-semibold text-decoration-underline text-info">Detaylı bilgi</a> </span> </div>
-            <div class="snb-actions"> <button id="snbAccept" class="btn btn-success btn-sm"> <i class="bi bi-check-circle"></i> Kabul Et </button> <button id="snbDeny" class="btn btn-outline-light btn-sm"> <i class="bi bi-x-circle"></i> Reddet </button> </div>
+            <div class="snb-text"> <i class="fa-solid fa-cookie-bite text-warning fs-4"></i> <span> Bu site, kullanıcı deneyiminizi geliştirmek için <strong>çerezleri</strong> kullanır. <a href="/Cerez-Politikasi" id="snbMore" title="Çerez Politikası" class="fw-semibold text-decoration-underline text-info">Detaylı bilgi</a> </span> </div>
+            <div class="snb-actions"> <button id="snbAccept" class="btn btn-success btn-sm"> <i class="fa-solid fa-circle-check"></i> Kabul Et </button> <button id="snbDeny" class="btn btn-outline-light btn-sm"> <i class="fa-solid fa-circle-xmark"></i> Reddet </button> </div>
         </div>
     </div>
     <div id="snbModal" class="snb-overlay">
-        <div class="snb-modal animate__animated animate__fadeInDown">
-            <p class="h5 mb-3"><i class="bi bi-shield-check text-primary"></i> Çerez Politikası</p>
+        <div class="snb-modal animated fadeInDown">
+            <p class="h5 mb-3"><i class="fa-solid fa-shield-halved text-primary"></i> Çerez Politikası</p>
             <p> Bu web sitesi, kullanıcı deneyiminizi iyileştirmek, site trafiğini analiz etmek ve hizmetlerimizi geliştirmek amacıyla çerezleri kullanmaktadır. </p>
             <p> Çerezler, cihazınıza kaydedilen küçük metin dosyalarıdır ve site tercihlerinizi hatırlamamızı sağlar. İstediğiniz zaman tarayıcı ayarlarınızdan çerezleri silebilir veya devre dışı bırakabilirsiniz. </p>
             <p> Çerezler hakkında daha fazla bilgi için <a href="/Cerez-Politikasi" title="Çerez Politikası" target="_blank" rel="noopener noreferrer" class="text-primary fw-semibold">Çerez Politikamızı</a> ziyaret edin. </p>
-            <div class="text-end"> <button id="snbClose" class="btn btn-primary btn-sm mt-2 px-3"> <i class="bi bi-x-circle"></i> Kapat </button> </div>
+            <div class="text-end"> <button id="snbClose" class="btn btn-primary btn-sm mt-2 px-3"> <i class="fa-solid fa-circle-xmark"></i> Kapat </button> </div>
         </div>
     </div>
     @await Component.InvokeAsync("WhatsAppSupportComponent")
     <a href="#pigraHome" class="btn btn-primary btn-lg-square back-to-top" aria-label="Sayfa başına dön" title="Sayfa başına dön"><i class="fa fa-arrow-up"></i></a>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
-    <script src="~/lib/jquery-validation-unobtrusive/jquery.validate.unobtrusive.min.js"></script>
-    <script src="~/userThema/lib/wow/wow.min.js"></script>
-    <script src="~/userThema/lib/easing/easing.min.js"></script>
-    <script src="~/userThema/lib/waypoints/waypoints.min.js"></script>
-    <script src="~/userThema/lib/counterup/counterup.min.js"></script>
-    <script src="~/userThema/lib/owlcarousel/owl.carousel.min.js"></script>
-    <script src="~/userThema/js/main.js"></script>
+    <script src="~/bundles/site.js" asp-append-version="true"></script>
     <script> var email = @Html.Raw(System.Text.Json.JsonSerializer.Serialize((string?)ViewBag.AboutMail ?? "")); var emailLink = document.getElementById("emailLink2"); emailLink.href = "mailto:" + email; emailLink.textContent = email; </script>
     @{
         // Structured data (schema.org Person). Empty social links are dropped; the default encoder escapes "<" so the script block cannot be broken out of.
@@ -266,8 +272,25 @@
         var message = TempData["Message"] as string;
         }
     <script> document.addEventListener('DOMContentLoaded', function () { var message = '@message'; if (message === "success") { Swal.fire({ title: 'Başarılı!', text: 'Mesajınız başarılı bir şekilde iletildi.', icon: 'success', confirmButtonText: 'Tamam' }); } else if (message === "error") { Swal.fire({ title: 'Hata!', text: 'Mesajınız iletilemedi. Lütfen tekrar deneyiniz.', icon: 'error', confirmButtonText: 'Tamam' }); } }); </script>
-    <script> $(document).ready(function() { generateMathQuestion(); }); var correctAnswer; function generateMathQuestion() { var num1 = Math.floor(Math.random() * 20) + 1; var num2 = Math.floor(Math.random() * 10) + 1; var operations = ['+', '-', '×']; var operation = operations[Math.floor(Math.random() * operations.length)]; switch(operation) { case '+': correctAnswer = num1 + num2; break; case '-': if (num1 < num2) { var temp = num1; num1 = num2; num2 = temp; } correctAnswer = num1 - num2; break; case '×': num1 = Math.floor(Math.random() * 10) + 1; num2 = Math.floor(Math.random() * 10) + 1; correctAnswer = num1 * num2; break; } $('#mathQuestion').text(num1 + ' ' + operation + ' ' + num2); } $('#contactForm').submit(function (event) { event.preventDefault(); var $honeypot = $(this).find('input[name="website"]'); if ($honeypot.length && $honeypot.val().trim() !== '') { $('#resultsucc').html('<div class="alert alert-danger">Spam tespit edildi.</div>'); return; } var userAnswer = parseInt($('#mathCaptcha').val()); if (isNaN(userAnswer) || userAnswer !== correctAnswer) { $('#mathError').html('❌ Matematik işlemi yanlış! Tekrar deneyin.'); generateMathQuestion(); $('#mathCaptcha').val('').focus(); return; } $('#mathError').html('✅ Doğru!'); $('#nameError').html(''); $('#emailError').html(''); $('#phoneError').html(''); $('#subjectError').html(''); $('#messageError').html(''); $('#resultsucc').html(''); $.ajax({ url: '@Url.Action("ContactAdd", "Home")', type: 'POST', data: $(this).serialize(), success: function (response) { if (response.success) { $('#resultsucc').html('<div class="alert alert-success">✅ Mesaj Başarıyla Gönderildi.</div>'); $('#contactForm')[0].reset(); generateMathQuestion(); } else { var er = response.errors || {}; if (response.message) { $('#resultsucc').html($('<div class="alert alert-danger"></div>').text(response.message)); } if (er.ContactName) { $('#nameError').html(er.ContactName); } if (er.ContactMail) { $('#emailError').html(er.ContactMail); } if (er.ContactPhone) { $('#phoneError').html(er.ContactPhone); } if (er.ContactSubject) { $('#subjectError').html(er.ContactSubject); } if (er.ContactMessage) { $('#messageError').html(er.ContactMessage); } generateMathQuestion(); } }, error: function () { $('#resultsucc').html('<div class="alert alert-danger">❌ Bir hata oluştu.</div>'); generateMathQuestion(); } }); }); </script>
-    <script> document.addEventListener("DOMContentLoaded", () => { const banner = document.getElementById("siteNoticeBar"); const accepted = localStorage.getItem("cookieAccepted"); if (!accepted) { banner.style.display = "block"; } document.getElementById("snbAccept")?.addEventListener("click", () => { localStorage.setItem("cookieAccepted", "true"); banner.classList.add("animate__fadeOutDown"); setTimeout(() => banner.remove(), 600); Swal.fire({ icon: "success", title: "Teşekkürler!", text: "Çerez kullanımını kabul ettiniz.", timer: 1600, showConfirmButton: false }); }); document.getElementById("snbDeny")?.addEventListener("click", () => { localStorage.setItem("cookieAccepted", "denied"); banner.classList.add("animate__fadeOutDown"); setTimeout(() => banner.remove(), 600); Swal.fire({ icon: "info", title: "Tercihiniz kaydedildi", text: "Çerezler devre dışı bırakıldı.", timer: 1600, showConfirmButton: false }); }); }); </script>
+    <script> $(document).ready(function() { generateMathQuestion(); }); function generateMathQuestion() { $('#mathCaptcha').val(''); $.getJSON('/Home/Captcha', function (r) { $('#mathQuestion').text(r.question); $('#captchaToken').val(r.token); }); } $('#contactForm').submit(function (event) { event.preventDefault(); var $honeypot = $(this).find('input[name="website"]'); if ($honeypot.length && $honeypot.val().trim() !== '') { $('#resultsucc').html('<div class="alert alert-danger">Spam tespit edildi.</div>'); return; } if (isNaN(parseInt($('#mathCaptcha').val()))) { $('#mathError').html('❌ Lütfen işlemin sonucunu girin.'); $('#mathCaptcha').focus(); return; } $('#mathError').html(''); $('#nameError').html(''); $('#emailError').html(''); $('#phoneError').html(''); $('#subjectError').html(''); $('#messageError').html(''); $('#resultsucc').html(''); $.ajax({ url: '@Url.Action("ContactAdd", "Home")', type: 'POST', data: $(this).serialize(), success: function (response) { if (response.success) { $('#resultsucc').html('<div class="alert alert-success">✅ Mesaj Başarıyla Gönderildi.</div>'); $('#contactForm')[0].reset(); generateMathQuestion(); } else { var er = response.errors || {}; if (response.captchaError) { $('#mathError').html('❌ ' + $('<div>').text(response.message).html()); generateMathQuestion(); $('#mathCaptcha').focus(); return; } if (response.message) { $('#resultsucc').html($('<div class="alert alert-danger"></div>').text(response.message)); } if (er.ContactName) { $('#nameError').html(er.ContactName); } if (er.ContactMail) { $('#emailError').html(er.ContactMail); } if (er.ContactPhone) { $('#phoneError').html(er.ContactPhone); } if (er.ContactSubject) { $('#subjectError').html(er.ContactSubject); } if (er.ContactMessage) { $('#messageError').html(er.ContactMessage); } generateMathQuestion(); } }, error: function () { $('#resultsucc').html('<div class="alert alert-danger">❌ Bir hata oluştu.</div>'); generateMathQuestion(); } }); }); </script>
+    <script> document.addEventListener("DOMContentLoaded", () => { const banner = document.getElementById("siteNoticeBar"); const accepted = localStorage.getItem("cookieAccepted"); if (!accepted) { banner.style.display = "block"; } document.getElementById("snbAccept")?.addEventListener("click", () => { localStorage.setItem("cookieAccepted", "true"); window.loadAnalytics(); banner.classList.add("fadeOutDown"); setTimeout(() => banner.remove(), 600); Swal.fire({ icon: "success", title: "Teşekkürler!", text: "Çerez kullanımını kabul ettiniz.", timer: 1600, showConfirmButton: false }); }); document.getElementById("snbDeny")?.addEventListener("click", () => { localStorage.setItem("cookieAccepted", "denied"); banner.classList.add("fadeOutDown"); setTimeout(() => banner.remove(), 600); Swal.fire({ icon: "info", title: "Tercihiniz kaydedildi", text: "Çerezler devre dışı bırakıldı.", timer: 1600, showConfirmButton: false }); }); }); </script>
+    <script>
+        // Highlight the menu item of the section in view (and keep it visible in the mobile top bar).
+        (function () {
+            var links = [...document.querySelectorAll('.nav-section .nav-link[href^="#"]')];
+            var byId = {}; links.forEach(function (l) { byId[l.getAttribute('href').slice(1)] = l; });
+            var io = new IntersectionObserver(function (entries) {
+                entries.forEach(function (e) {
+                    if (!e.isIntersecting || !byId[e.target.id]) return;
+                    links.forEach(function (l) { l.classList.remove('active'); });
+                    var link = byId[e.target.id]; link.classList.add('active');
+                    if (window.innerWidth < 992) link.scrollIntoView({ inline: 'center', block: 'nearest' });
+                });
+            }, { rootMargin: '-45% 0px -50% 0px' });
+            Object.keys(byId).forEach(function (id) { var s = document.getElementById(id); if (s) io.observe(s); });
+        })();
+    </script>
+    <script> document.querySelectorAll('.map-consent-btn').forEach(function (b) { b.addEventListener('click', function () { var box = b.closest('.map-consent'); var f = document.createElement('iframe'); f.src = box.dataset.src; f.className = 'rounded w-100'; f.style.cssText = 'height:400px;width:100%;border:0;'; f.loading = 'lazy'; f.referrerPolicy = 'no-referrer-when-downgrade'; f.title = 'Konum haritası'; f.allowFullscreen = true; box.replaceWith(f); }); }); </script>
     <script> document.addEventListener("DOMContentLoaded", () => { const openPopup = document.getElementById("snbMore"); const closePopup = document.getElementById("snbClose"); const popup = document.getElementById("snbModal"); if (openPopup && closePopup && popup) { openPopup.addEventListener("click", e => { e.preventDefault(); popup.style.display = "flex"; }); closePopup.addEventListener("click", () => popup.style.display = "none"); popup.addEventListener("click", e => { if (e.target === popup) popup.style.display = "none"; }); } }); </script>
 </body>
 </html>

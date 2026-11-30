@@ -113,6 +113,7 @@
         <div class="card shadow-sm">
             <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
                 <span>CV İndirme Logları</span>
+                <partial name="_ClearAllButton" model='("CvDownloadLog", "CV İndirme Logları")' />
             </div>
             <div class="card-body table-responsive">
                 <table id="yourTableId" class="table table-striped table-bordered table-hover align-middle">
@@ -236,8 +237,10 @@
                 });
         });
 
-        document.querySelectorAll(".deleteForm").forEach(form => {
-            form.addEventListener("submit", function (e) {
+        // Delegated: DataTables keeps rows of other pages out of the DOM.
+        document.addEventListener("submit", function (e) {
+                const form = e.target.closest(".deleteForm");
+                if (!form) return;
                 e.preventDefault();
                 Swal.fire({
                     title: "Emin misiniz?",
@@ -256,7 +259,6 @@
                         form.submit();
                     }
                 });
-            });
         });
 
         const type = sessionStorage.getItem("swalType");

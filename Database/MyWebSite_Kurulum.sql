@@ -329,7 +329,7 @@ GO
 CREATE OR ALTER PROCEDURE [dbo].[AdminLoginErrorGet] @IPAdress varchar(45)
 AS
 BEGIN
-    IF (SELECT COUNT(*) FROM AdminLoginError WHERE IPAdress = @IPAdress) >= 3
+    IF (SELECT COUNT(*) FROM AdminLoginError WHERE IPAdress = @IPAdress AND CreateDate > DATEADD(HOUR, -24, GETDATE())) >= 3
     BEGIN
         RAISERROR('Yasaklı Kullanıcı Giriş Yapmaya Çalışıyor: %s', 16, 1, @IPAdress);		
     END
@@ -1352,4 +1352,144 @@ IF NOT EXISTS (SELECT 1 FROM dbo.SocialMedia)
 GO
 IF NOT EXISTS (SELECT 1 FROM dbo.AdminMail)
     INSERT INTO dbo.AdminMail (MailAdress, MailPassword, ServerName, MailPort, IsSSL) VALUES ('mail@example.com', '', 'smtp.example.com', 587, 1);
+GO
+
+-- Admin "Tümünü Temizle": deletes all rows of one whitelisted log/record table. Returns the deleted row count.
+-- No dynamic SQL: unknown @Target values raise an error.
+CREATE OR ALTER PROCEDURE dbo.AdminClearLog @Target varchar(30)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @n int;
+    IF @Target = 'Contact'                     DELETE FROM dbo.Contact;
+    ELSE IF @Target = 'WebLog'                 DELETE FROM dbo.WebLog;
+    ELSE IF @Target = 'AdminLogs'              DELETE FROM dbo.AdminLogs;
+    ELSE IF @Target = 'AdminLoginError'        DELETE FROM dbo.AdminLoginError;
+    ELSE IF @Target = 'CvDownloadLog'          DELETE FROM dbo.CvDownloadLog;
+    ELSE IF @Target = 'FileDownloadLog'        DELETE FROM dbo.FileDownloadLog;
+    ELSE IF @Target = 'CertificateDownloadLog' DELETE FROM dbo.CertificateDownloadLog;
+    ELSE THROW 50002, N'Geçersiz temizleme hedefi.', 1;
+    SET @n = @@ROWCOUNT;
+    SELECT @n AS Deleted;
+END;
+GO
+
+-- Admin "Görselleri ve PDF'leri küçült": writes back one optimized blob. Whitelisted targets, no dynamic SQL.
+CREATE OR ALTER PROCEDURE dbo.AdminMediaUpdate @Target varchar(30), @Id int, @Data varbinary(max)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @Data IS NULL OR DATALENGTH(@Data) = 0 THROW 50003, N'Boş veri yazılamaz.', 1;
+    IF @Target = 'About.Picture1'          UPDATE dbo.About SET Picture1 = @Data WHERE ID = @Id;
+    ELSE IF @Target = 'About.Picture2'     UPDATE dbo.About SET Picture2 = @Data WHERE ID = @Id;
+    ELSE IF @Target = 'Projects.ProjectImg' UPDATE dbo.Projects SET ProjectImg = @Data WHERE ID = @Id;
+    ELSE IF @Target = 'Certificates.Pdf'   UPDATE dbo.Certificates SET CertificatePdf = @Data WHERE Id = @Id;
+    ELSE IF @Target = 'Certificates.Thumb' UPDATE dbo.Certificates SET CertificateThumbnail = @Data WHERE Id = @Id;
+    ELSE IF @Target = 'MyCV.CV'            UPDATE dbo.MyCV SET CV = @Data WHERE ID = @Id;
+    ELSE THROW 50002, N'Geçersiz hedef.', 1;
+END;
+GO
+
+-- More skill icons (Font Awesome; exist in both FA 5.15 used by the admin picker and FA 6.5 used by the site).
+-- Idempotent: only icons that are not already in dbo.Icons are inserted.
+INSERT INTO dbo.Icons (Icon, Status)
+SELECT v.Icon, 1
+FROM (VALUES
+    (N'fab fa-microsoft fa-3x'),
+    (N'fab fa-github-alt fa-3x'),
+    (N'fab fa-git-alt fa-3x'),
+    (N'fab fa-npm fa-3x'),
+    (N'fab fa-yarn fa-3x'),
+    (N'fab fa-sass fa-3x'),
+    (N'fab fa-less fa-3x'),
+    (N'fab fa-bootstrap fa-3x'),
+    (N'fab fa-wordpress fa-3x'),
+    (N'fab fa-google fa-3x'),
+    (N'fab fa-google-drive fa-3x'),
+    (N'fab fa-slack fa-3x'),
+    (N'fab fa-discord fa-3x'),
+    (N'fab fa-figma fa-3x'),
+    (N'fab fa-android fa-3x'),
+    (N'fab fa-apple fa-3x'),
+    (N'fab fa-ubuntu fa-3x'),
+    (N'fab fa-redhat fa-3x'),
+    (N'fab fa-centos fa-3x'),
+    (N'fab fa-swift fa-3x'),
+    (N'fab fa-unity fa-3x'),
+    (N'fab fa-confluence fa-3x'),
+    (N'fab fa-dropbox fa-3x'),
+    (N'fab fa-whatsapp fa-3x'),
+    (N'fab fa-telegram fa-3x'),
+    (N'fab fa-chrome fa-3x'),
+    (N'fab fa-edge fa-3x'),
+    (N'fab fa-raspberry-pi fa-3x'),
+    (N'fab fa-node-js fa-3x'),
+    (N'fab fa-markdown fa-3x'),
+    (N'fab fa-salesforce fa-3x'),
+    (N'fab fa-shopify fa-3x'),
+    (N'fab fa-stripe fa-3x'),
+    (N'fab fa-paypal fa-3x'),
+    (N'fab fa-r-project fa-3x'),
+    (N'fab fa-hubspot fa-3x'),
+    (N'fab fa-mailchimp fa-3x'),
+    (N'fab fa-gitkraken fa-3x'),
+    (N'fab fa-docker fa-3x'),
+    (N'fas fa-table fa-3x'),
+    (N'fas fa-file-csv fa-3x'),
+    (N'fas fa-file-invoice fa-3x'),
+    (N'fas fa-file-invoice-dollar fa-3x'),
+    (N'fas fa-receipt fa-3x'),
+    (N'fas fa-calculator fa-3x'),
+    (N'fas fa-warehouse fa-3x'),
+    (N'fas fa-boxes fa-3x'),
+    (N'fas fa-truck fa-3x'),
+    (N'fas fa-barcode fa-3x'),
+    (N'fas fa-qrcode fa-3x'),
+    (N'fas fa-sync-alt fa-3x'),
+    (N'fas fa-exchange-alt fa-3x'),
+    (N'fas fa-plug fa-3x'),
+    (N'fas fa-robot fa-3x'),
+    (N'fas fa-tasks fa-3x'),
+    (N'fas fa-users-cog fa-3x'),
+    (N'fas fa-user-tie fa-3x'),
+    (N'fas fa-headset fa-3x'),
+    (N'fas fa-life-ring fa-3x'),
+    (N'fas fa-tachometer-alt fa-3x'),
+    (N'fas fa-chart-area fa-3x'),
+    (N'fas fa-poll fa-3x'),
+    (N'fas fa-filter fa-3x'),
+    (N'fas fa-history fa-3x'),
+    (N'fas fa-memory fa-3x'),
+    (N'fas fa-fingerprint fa-3x'),
+    (N'fas fa-user-lock fa-3x'),
+    (N'fas fa-file-signature fa-3x'),
+    (N'fas fa-file-export fa-3x'),
+    (N'fas fa-file-import fa-3x'),
+    (N'fas fa-clock fa-3x'),
+    (N'fas fa-calendar-alt fa-3x'),
+    (N'fas fa-handshake fa-3x'),
+    (N'fas fa-comments fa-3x'),
+    (N'fas fa-bolt fa-3x'),
+    (N'fas fa-industry fa-3x'),
+    (N'fas fa-store fa-3x'),
+    (N'fas fa-cash-register fa-3x'),
+    (N'fas fa-coins fa-3x'),
+    (N'fas fa-credit-card fa-3x'),
+    (N'fas fa-percentage fa-3x'),
+    (N'fas fa-language fa-3x'),
+    (N'fas fa-keyboard fa-3x'),
+    (N'fas fa-sms fa-3x'),
+    (N'fas fa-paper-plane fa-3x'),
+    (N'fas fa-at fa-3x'),
+    (N'fas fa-inbox fa-3x'),
+    (N'fas fa-archive fa-3x'),
+    (N'fas fa-box-open fa-3x'),
+    (N'fas fa-dolly fa-3x'),
+    (N'fas fa-shipping-fast fa-3x'),
+    (N'fas fa-chalkboard-teacher fa-3x'),
+    (N'fas fa-user-graduate fa-3x'),
+    (N'fas fa-hdd fa-3x')
+) AS v(Icon)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.Icons i WHERE i.Icon = v.Icon);
+SELECT @@ROWCOUNT AS Inserted;
 GO

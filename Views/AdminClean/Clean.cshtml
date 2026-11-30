@@ -10,9 +10,13 @@
     <button id="temizlikBtn" class="btn btn-danger me-2">
         <i class="fas fa-trash-alt"></i> Siteyi Temizle
     </button>
+    <button id="medyaBtn" class="btn btn-primary">
+        <i class="fas fa-compress-alt"></i> Görselleri ve PDF'leri Küçült
+    </button>
 </div>
+<form id="medyaForm" method="post" action="/AdminTemizlik/MedyaKucult" style="display:none;">@Html.AntiForgeryToken()</form>
 <br />
-<form id="temizlikForm" method="post" action="/AdminTemizlik/TemizlikYap" style="display:none;"></form>
+<form id="temizlikForm" method="post" action="/AdminTemizlik/TemizlikYap" style="display:none;">@Html.AntiForgeryToken()</form>
 <div id="tempDataMessages"
      data-type="@TempData["Type"]"
      data-message="@TempData["Message"]"
@@ -27,7 +31,10 @@
         const message = el.getAttribute('data-message');
         const fromCleanup = el.getAttribute('data-fromcleanup');
         const cleanupDone = sessionStorage.getItem('cleanupDone');
-        if (type === "success" && fromCleanup === "True" && cleanupDone !== '1') {
+        if (type === "success" && fromCleanup === "Media") {
+            Swal.fire({ icon: 'success', title: 'Tamamlandı', text: message });
+        }
+        else if (type === "success" && fromCleanup === "True" && cleanupDone !== '1') {
             Swal.fire({
                 icon: 'success',
                 title: 'Başarılı!',
@@ -46,6 +53,22 @@
                 showConfirmButton: false
             });
         }
+        document.getElementById('medyaBtn')?.addEventListener('click', function (e) {
+            e.preventDefault();
+            Swal.fire({
+                title: 'Küçültülsün mü?',
+                html: 'Proje/hakkımda görselleri, sertifika küçük resimleri, sertifika PDF&#39;leri ve CV yeniden sıkıştırılacak.<br/>Sadece küçülen dosyalar değiştirilir. İşlem geri alınamaz; önce veritabanı yedeği almanız önerilir.',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: 'Evet, küçült',
+                cancelButtonText: 'Vazgeç',
+                focusCancel: true
+            }).then(function (r) {
+                if (!r.isConfirmed) return;
+                Swal.fire({ title: 'Küçültülüyor...', text: 'Bu işlem biraz sürebilir.', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+                document.getElementById('medyaForm').submit();
+            });
+        });
         const temizlikBtn = document.getElementById('temizlikBtn');
         if (temizlikBtn) {
             temizlikBtn.addEventListener('click', function (e) {

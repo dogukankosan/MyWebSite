@@ -1,4 +1,5 @@
-﻿@{
+﻿@inject MyWebSite.Classes.HomeDataService AboutData
+@{
     Layout = null;
 }
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
@@ -165,7 +166,7 @@
             <footer class="py-4 bg-light mt-auto">
                 <div class="container-fluid px-4">
                     <div class="d-flex align-items-center justify-content-between small">
-                        <div class="text-muted" style="font-size:small">Copyright &copy; Doğukan Koşan @DateTime.Now.Year</div>
+                        <div class="text-muted" style="font-size:small">Copyright &copy; @((await AboutData.GetAboutAsync()).AboutName) @DateTime.Now.Year</div>
                     </div>
                 </div>
             </footer>

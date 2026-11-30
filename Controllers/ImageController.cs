@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MyWebSite.Classes;
 
@@ -18,6 +18,9 @@ namespace MyWebSite.Controllers
 
         [HttpGet("project/{id:int}")]
         public Task<IActionResult> Project(int id) => Serve("project", id);
+
+        [HttpGet("project/{id:int}/full")]
+        public Task<IActionResult> ProjectFull(int id) => Serve("project-full", id);
 
         [HttpGet("cert/{id:int}")]
         public Task<IActionResult> Certificate(int id) => Serve("cert", id);

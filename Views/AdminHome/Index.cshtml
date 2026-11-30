@@ -223,8 +223,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-    var contactData = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(Model.ContactMonthlyCounts));
-    var webLogData = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(Model.WebLogMonthlyCounts));
+    var contactData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ContactMonthlyCounts));
+    var webLogData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.WebLogMonthlyCounts));
     var labels = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 
     new Chart(document.getElementById('contactChart'), {

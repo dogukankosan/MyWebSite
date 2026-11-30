@@ -645,3 +645,106 @@
 
 /* Site-wide 110% scale, applied from first paint (was set via JS after load, causing layout shift). */
 body { zoom: 1.1; }
+
+
+/*** Mobile / tablet layout ***/
+@media (max-width: 991px) {
+    /* The side menu becomes a compact top bar with horizontally scrollable sections. */
+    html { scroll-padding-top: 56px; }
+    body { padding-top: 48px; }
+
+    .nav-section .navbar {
+        top: 0;
+        left: 0;
+        right: 0;
+        width: 100%;
+        height: auto;
+        transform: none;
+        padding: 0;
+        background: rgba(255, 255, 255, .97);
+        box-shadow: 0 2px 10px rgba(0, 0, 0, .08);
+        backdrop-filter: blur(6px);
+    }
+
+    .nav-section .navbar .navbar-nav {
+        flex-direction: row !important;
+        justify-content: flex-start;
+        width: 100%;
+        overflow-x: auto;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .nav-section .navbar .navbar-nav::-webkit-scrollbar { display: none; }
+
+    .nav-section .navbar .navbar-nav .nav-item {
+        flex: 0 0 auto;
+        width: auto;
+        height: 48px;
+        margin: 0;
+        padding: 0 12px 0 4px;
+        border: 0;
+        background: transparent;
+        font-size: 13px;
+        white-space: nowrap;
+    }
+
+    .nav-section .navbar .navbar-nav .nav-item:hover { margin-right: 0; }
+
+    .nav-section .navbar .navbar-nav .nav-item.active { color: var(--bs-primary); }
+
+    .navbar-nav .nav-link span {
+        width: 26px;
+        height: 26px;
+        margin-right: 4px;
+        border: 0;
+    }
+
+    /* Floating buttons: stacked on the right, no overlap. */
+    .back-to-top {
+        right: 16px;
+        bottom: 16px;
+        width: 44px;
+        height: 44px;
+    }
+}
+
+@media (max-width: 576px) {
+    /* The 110% desktop zoom makes everything too large on phones. */
+    body { zoom: 1; }
+
+    .display-6 { font-size: 1.6rem; }
+
+    .container-fluid .header-content,
+    .container-fluid .about-header,
+    .container-fluid .education-header,
+    .container-fluid .experience-header,
+    .container-fluid .skills-header,
+    .container-fluid .service-header,
+    .container-fluid .portfolio-header,
+    .container-fluid .contact-header {
+        padding: 18px 20px;
+    }
+
+    .pt-6 { padding-top: 32px; }
+    .pb-6 { padding-bottom: 32px; }
+
+    /* Cookie bar sits above the WhatsApp button instead of under it. */
+    .snb-bar { bottom: 72px; }
+
+    /* Long project descriptions: keep the list scannable. */
+    .portfolio-item { padding-top: 1.75rem !important; padding-bottom: 1.75rem !important; }
+    .portfolio-item .display-7 {
+        display: -webkit-box;
+        -webkit-line-clamp: 4;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        font-size: .95rem;
+    }
+    .portfolio-item .h2 { font-size: 1.35rem; }
+
+    /* Certificates: two per row, compact text. */
+    .certificate-card { padding: .6rem !important; }
+    .certificate-card h3, .certificate-card h4, .certificate-card h5, .certificate-card .h5 { font-size: .9rem; }
+    .certificate-card p { font-size: .8rem; }
+}

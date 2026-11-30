@@ -1,0 +1,28 @@
+@model (string Target, string Label)
+@* "Tümünü Temizle": SweetAlert confirmation, then POST to AdminTemizlik/TumunuSil. *@
+<form method="post" action="/AdminTemizlik/TumunuSil" class="d-inline clear-all-form">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="target" value="@Model.Target" />
+    <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
+    <button type="button" class="btn btn-danger btn-sm clear-all-btn" data-label="@Model.Label">
+        <i class="fa-solid fa-trash-can"></i> Tümünü Temizle
+    </button>
+</form>
+<script>
+    (function () {
+        var form = document.currentScript.previousElementSibling;
+        form.querySelector('.clear-all-btn').addEventListener('click', function () {
+            var label = this.dataset.label;
+            Swal.fire({
+                title: 'Tümünü silmek istiyor musunuz?',
+                html: '<b>' + $('<div>').text(label).html() + '</b> listesindeki <b>tüm kayıtlar</b> kalıcı olarak silinecek.<br/>Bu işlem geri alınamaz.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                confirmButtonText: 'Evet, tümünü sil',
+                cancelButtonText: 'Vazgeç',
+                focusCancel: true
+            }).then(function (r) { if (r.isConfirmed) form.submit(); });
+        });
+    })();
+</script>

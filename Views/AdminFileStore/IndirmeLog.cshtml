@@ -26,7 +26,10 @@
         }
 </style>
 <br />
-<h4 class="card-title">Dosya İndirme Logları</h4>
+<div class="d-flex justify-content-between align-items-center">
+    <h4 class="card-title mb-0">Dosya İndirme Logları</h4>
+    <partial name="_ClearAllButton" model='("FileDownloadLog", "Dosya İndirme Logları")' />
+</div>
 <hr />
 <div class="row mb-2">
     <div class="col text-right">
@@ -122,8 +125,10 @@
           el.setAttribute('data-message', '');
         }
       }
-      document.querySelectorAll('.delete-form').forEach(form => {
-        form.addEventListener('submit', function (e) {
+      // Delegated: DataTables keeps rows of other pages out of the DOM.
+      document.addEventListener('submit', function (e) {
+          const form = e.target.closest('.delete-form');
+          if (!form) return;
           e.preventDefault();
           Swal.fire({
             title: 'Emin misiniz?',
@@ -135,7 +140,6 @@
             confirmButtonText: 'Evet, sil!',
             cancelButtonText: 'Vazgeç'
           }).then((result) => { if (result.isConfirmed) form.submit(); });
-        });
       });
     });
     window.addEventListener('pageshow', function (evt) {

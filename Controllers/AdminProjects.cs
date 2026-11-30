@@ -116,13 +116,13 @@ namespace MyWebSite.Controllers
             {
                 await using MemoryStream ms = new MemoryStream();
                 await projects.ProjectImg.CopyToAsync(ms);
-                imageBytes = ms.ToArray();
+                imageBytes = MediaOptimizer.ShrinkImage(ms.ToArray(), MediaOptimizer.ProjectImageMaxWidth).Data;
             }
             else if (!string.IsNullOrEmpty(projects.Base64Pictures))
             {
                 try
                 {
-                    imageBytes = Convert.FromBase64String(projects.Base64Pictures);
+                    imageBytes = MediaOptimizer.ShrinkImage(Convert.FromBase64String(projects.Base64Pictures), MediaOptimizer.ProjectImageMaxWidth).Data;
                 }
                 catch
                 {
@@ -177,7 +177,7 @@ namespace MyWebSite.Controllers
             {
                 await using MemoryStream ms = new MemoryStream();
                 await projects.ProjectImg.CopyToAsync(ms);
-                imageBytes = ms.ToArray();
+                imageBytes = MediaOptimizer.ShrinkImage(ms.ToArray(), MediaOptimizer.ProjectImageMaxWidth).Data;
             }
 
             var parameters = new List<SqlParameter>

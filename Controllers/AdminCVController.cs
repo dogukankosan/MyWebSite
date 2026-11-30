@@ -56,6 +56,7 @@ namespace MyWebSite.Controllers
                 }
                 if (!FileSignature.IsPdf(pdfBytes))
                     return Json(new { success = false, message = "Dosya geçerli bir PDF değil." });
+                pdfBytes = MediaOptimizer.ShrinkPdf(pdfBytes);
 
                 List<SqlParameter> parameters = new()
                 {
@@ -85,7 +86,7 @@ namespace MyWebSite.Controllers
                 Response.Headers["Content-Disposition"] = "inline";
                 return File(cv, "application/pdf");
             }
-            string hostName = Request.Host.Host.Replace("www.", "");
+            string hostName = string.IsNullOrEmpty(SiteInfo.Host) ? "site" : SiteInfo.Host;
             string cleanName = hostName.Contains('.') ? hostName.Split('.')[0] : hostName;
             return File(cv, "application/pdf", $"{cleanName}CV.pdf");
         }

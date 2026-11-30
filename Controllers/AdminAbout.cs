@@ -156,7 +156,7 @@ namespace MyWebSite.Controllers
                 return null;
             using MemoryStream memoryStream = new MemoryStream();
             await file.CopyToAsync(memoryStream);
-            return memoryStream.ToArray();
+            return MediaOptimizer.ShrinkImage(memoryStream.ToArray(), MediaOptimizer.AboutImageMaxWidth).Data;
         }
     }
 }

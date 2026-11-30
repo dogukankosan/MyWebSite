@@ -18,25 +18,27 @@
                         {
                             <div class="portfolio-item py-5 border-bottom wow fadeInUp" data-wow-delay="0.1s">
                                 <div class="row g-4 align-items-center">
-                                    <div class="col-xl-6">
+                                    <div class="col-xl-5">
                                         <h3 class="h2">@item.ProjectName</h3>
                                         <p class="display-7">@item.ProjectDescription</p>
                                     </div>
-                                    <div class="col-9 col-xl-4">
-                                        <div class="img-hover-zoom">
+                                    <div class="col-9 col-xl-5">
+                                        <div class="project-card">
                                             @if (!string.IsNullOrEmpty(item.ImageUrl))
                                             {
-                                                <img width="800" height="500" src="@item.ImageUrl"
-                                                     alt="@item.ProjectName"
-                                                     class="img-fluid rounded shadow-sm"
-                                                     loading="lazy" decoding="async" />
+                                                <button type="button" class="project-img-btn" data-img="@item.ImageUrl.Replace("?v=", "/full?v=")" data-title="@item.ProjectName" aria-label="@item.ProjectName görselini büyüt">
+                                                    <img width="800" height="500" src="@item.ImageUrl" alt="@item.ProjectName" loading="lazy" decoding="async" />
+                                                    <span class="project-zoom-hint"><i class="fas fa-search-plus"></i></span>
+                                                </button>
                                             }
-                                            <div class="img-overlay">
-                                                @if (!string.IsNullOrEmpty(item.ProjectLink))
-                                                {
-                                                    <a href="@item.ProjectLink" target="_blank" rel="noopener noreferrer" title="@item.ProjectName projesine git" class="btn btn-light">Projeye Git</a>
-                                                }
-                                            </div>
+                                            @if (!string.IsNullOrEmpty(item.ProjectLink))
+                                            {
+                                                <div class="project-actions">
+                                                    <a href="@item.ProjectLink" target="_blank" rel="noopener noreferrer" title="@item.ProjectName projesine git" class="btn btn-light btn-sm fw-semibold">
+                                                        Projeye Git <i class="fas fa-arrow-right ms-1"></i>
+                                                    </a>
+                                                </div>
+                                            }
                                         </div>
                                     </div>
                                     <div class="col-3 col-xl-2 text-center">
@@ -65,39 +67,109 @@
     </div>
 </div>
 
+<div class="modal fade" id="projectImageModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content bg-transparent border-0">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-white fw-semibold" id="projectImageTitle"></span>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Kapat"></button>
+            </div>
+            <img id="projectImageFull" src="" alt="" class="img-fluid rounded shadow-lg w-100" />
+        </div>
+    </div>
+</div>
+
 <style>
-    .img-hover-zoom {
+    /* Project image: lifts and grows slightly on hover, image stays fully visible; click opens it large. */
+    .project-card {
         position: relative;
-        overflow: hidden;
-        border-radius: 8px;
+        border-radius: 10px;
+        transition: transform .35s ease, box-shadow .35s ease;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, .12);
+        background: #fff;
     }
-
-        .img-hover-zoom img {
-            display: block;
-            width: 100%;
-            height: auto;
-            transition: transform 0.5s ease;
-        }
-
-        .img-hover-zoom:hover img {
-            transform: scale(1.1);
-        }
-
-    .img-overlay {
-        position: absolute;
-        top: 0;
-        left: 0;
+    .project-card:hover, .project-card:focus-within {
+        transform: translateY(-4px) scale(1.04);
+        box-shadow: 0 14px 34px rgba(0, 0, 0, .25);
+        z-index: 2;
+    }
+    .project-img-btn {
+        display: block;
+        position: relative;
         width: 100%;
-        height: 100%;
-        background: rgba(0, 0, 0, 0.5);
-        opacity: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        border-radius: 10px;
+        overflow: hidden;
+        cursor: zoom-in;
+    }
+    .project-img-btn img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 16 / 10;
+        object-fit: cover;
+        object-position: top center; /* screenshots: keep the top (header/menu) visible */
+        transition: transform .5s ease;
+    }
+    .project-card:hover .project-img-btn img { transform: scale(1.03); }
+    .project-zoom-hint {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: rgba(0, 0, 0, .55);
+        color: #fff;
         display: flex;
         align-items: center;
         justify-content: center;
-        transition: opacity 0.4s ease;
+        opacity: 0;
+        transition: opacity .3s ease;
     }
-
-    .img-hover-zoom:hover .img-overlay {
+    .project-card:hover .project-zoom-hint { opacity: 1; }
+    /* Button on a soft bottom gradient instead of darkening the whole image. */
+    .project-actions {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        padding: 28px 12px 12px;
+        border-radius: 0 0 10px 10px;
+        background: linear-gradient(to top, rgba(0, 0, 0, .65), rgba(0, 0, 0, 0));
+        display: flex;
+        justify-content: center;
+        opacity: 0;
+        transform: translateY(8px);
+        transition: opacity .3s ease, transform .3s ease;
+        pointer-events: none;
+    }
+    .project-card:hover .project-actions, .project-card:focus-within .project-actions {
         opacity: 1;
+        transform: translateY(0);
+        pointer-events: auto;
     }
+    /* Touch screens have no hover: always show the button and hint. */
+    @@media (hover: none) {
+        .project-actions, .project-zoom-hint { opacity: 1; transform: none; pointer-events: auto; }
+    }
+    @@media (prefers-reduced-motion: reduce) {
+        .project-card, .project-img-btn img { transition: none; }
+        .project-card:hover { transform: none; }
+    }
+    #projectImageModal .modal-dialog { max-width: min(1200px, 94vw); }
 </style>
+<script>
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest('.project-img-btn');
+        if (!btn) return;
+        var full = document.getElementById('projectImageFull');
+        full.src = btn.dataset.img;
+        full.alt = btn.dataset.title;
+        document.getElementById('projectImageTitle').textContent = btn.dataset.title;
+        var el = document.getElementById('projectImageModal');
+        (bootstrap.Modal.getInstance(el) || new bootstrap.Modal(el)).show(); // Bootstrap 5.0: no getOrCreateInstance
+    });
+</script>

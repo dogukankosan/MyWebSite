@@ -1,8 +1,9 @@
 ﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 using MyWebSite.Classes;
 using MyWebSite.Models;
-using Newtonsoft.Json.Linq;
 using System.Data;
 using System.Data.SqlClient;
 using System.Net;
@@ -14,10 +15,46 @@ namespace MyWebSite.Controllers
     {
         private readonly HomeDataService _data;
         private readonly BackgroundTaskQueue _background;
-        public HomeController(HomeDataService data, BackgroundTaskQueue background)
+        private readonly ITimeLimitedDataProtector _captchaProtector;
+        private readonly IMemoryCache _cache;
+        private static readonly TimeSpan CaptchaLifetime = TimeSpan.FromMinutes(10);
+        public HomeController(HomeDataService data, BackgroundTaskQueue background, IDataProtectionProvider dp, IMemoryCache cache)
         {
             _data = data;
             _background = background;
+            _captchaProtector = dp.CreateProtector("ContactCaptcha").ToTimeLimitedDataProtector();
+            _cache = cache;
+        }
+
+        // Math captcha: the answer travels only inside an encrypted, time-limited token, so it is checked server-side.
+        [HttpGet("Home/Captcha")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public IActionResult Captcha()
+        {
+            int a, b, answer; string op;
+            switch (Random.Shared.Next(3))
+            {
+                case 0: a = Random.Shared.Next(1, 21); b = Random.Shared.Next(1, 11); answer = a + b; op = "+"; break;
+                case 1: a = Random.Shared.Next(1, 21); b = Random.Shared.Next(1, 11); if (a < b) (a, b) = (b, a); answer = a - b; op = "-"; break;
+                default: a = Random.Shared.Next(1, 11); b = Random.Shared.Next(1, 11); answer = a * b; op = "×"; break;
+            }
+            string token = _captchaProtector.Protect($"{answer}|{Guid.NewGuid():N}", CaptchaLifetime);
+            return Json(new { question = $"{a} {op} {b}", token });
+        }
+
+        // Valid once: a solved token cannot be replayed.
+        private bool VerifyCaptcha(string? token, int? answer)
+        {
+            if (string.IsNullOrEmpty(token) || answer is null) return false;
+            string payload;
+            try { payload = _captchaProtector.Unprotect(token); }
+            catch { return false; } // tampered or expired
+            if (!_cache.TryGetValue("captcha:" + token, out _))
+            {
+                _cache.Set("captcha:" + token, true, CaptchaLifetime);
+                return int.TryParse(payload.Split('|')[0], out int expected) && expected == answer;
+            }
+            return false;
         }
 
         private string? ClientIp => HttpContext.Connection.RemoteIpAddress?.ToString();
@@ -44,13 +81,15 @@ namespace MyWebSite.Controllers
             return View();
         }
         [HttpPost]
-        public async Task<JsonResult> ContactAdd(Contacts c, string website, int? MathCaptcha)
+        public async Task<JsonResult> ContactAdd(Contacts c, string website, int? MathCaptcha, string? CaptchaToken)
         {
             if (!string.IsNullOrEmpty(website))
             {
                 await Logging.LogAdd("Spam Tespit Edildi", $"IP: {HttpContext.Connection.RemoteIpAddress}, Website field: {website}");
                 return Json(new { success = false, message = "Spam tespit edildi." });
             }
+            if (!VerifyCaptcha(CaptchaToken, MathCaptcha))
+                return Json(new { success = false, captchaError = true, message = "Matematik işlemi yanlış veya süresi doldu. Tekrar deneyin." });
             if (!ModelState.IsValid)
             {
                 Dictionary<string, string> errors = new();
@@ -126,7 +165,7 @@ namespace MyWebSite.Controllers
             </table>
             <hr style='border:none;border-top:1px solid #eee;margin:12px 0;'/>
             <p style='font-size:13px;color:#888;text-align:center;margin-top:15px;'>
-                🌐 Bu mesaj <a href='https://{Request.Host}' style='color:#4096FF;text-decoration:none;'>web siteniz</a> üzerinden gönderilmiştir.
+                🌐 Bu mesaj <a href='{SiteInfo.BaseUrl}' style='color:#4096FF;text-decoration:none;'>web siteniz</a> üzerinden gönderilmiştir.
             </p>
         </div>
     </div>
@@ -188,7 +227,7 @@ namespace MyWebSite.Controllers
                         new("@UserInfo", ua)
                     });
                 });
-                string domain = HttpContext.Request.Host.Host.Replace("www.", "");
+                string domain = string.IsNullOrEmpty(SiteInfo.Host) ? "CV" : SiteInfo.Host;
                 string downloadFileName = $"{domain}-CV.pdf";
                 return File(cv.CV, "application/pdf", downloadFileName);
             }

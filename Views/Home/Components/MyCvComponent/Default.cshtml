@@ -1,10 +1,5 @@
 ﻿@model string
 
-@{
-    string host = Context.Request.Host.Host;
-    string[] parts = host.Replace("www.", "").Split('.');
-    string domainName = parts[0];
-}
 <style>
     .cv-fab {
         position: fixed;

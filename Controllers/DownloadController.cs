@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 using MyWebSite.Classes;
 using MyWebSite.Models;
 using System;
@@ -22,6 +23,10 @@ namespace MyWebSite.Controllers
         private readonly IWebHostEnvironment _env;
         private readonly IHttpContextAccessor _http;
         private readonly BackgroundTaskQueue _background;
+        private readonly IMemoryCache _cache;
+        // Brute-force protection for download passwords: per file + IP.
+        private const int MaxFailedAttempts = 10;
+        private static readonly TimeSpan FailedAttemptWindow = TimeSpan.FromMinutes(15);
         private const string SP_ADMIN_LOGS_ADD = "dbo.AdminLogsAdd";
         private const string SP_PUBLIC_LIST = "dbo.FileStore_PublicList";
         private const string SP_GET_BY_KV = "dbo.FileStore_GetByKeyVersion";
@@ -31,8 +36,9 @@ namespace MyWebSite.Controllers
         private static readonly Regex FileNameAllowed = new(@"^[^\\/:*?""<>|]+\.(zip|rar)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         private static readonly Regex PackageKeyAllowed = new(@"^[A-Za-z0-9._-]{1,64}$", RegexOptions.CultureInvariant);
 
-        public DownloadController(IWebHostEnvironment env, IHttpContextAccessor http, BackgroundTaskQueue background)
+        public DownloadController(IWebHostEnvironment env, IHttpContextAccessor http, BackgroundTaskQueue background, IMemoryCache cache)
         {
+            _cache = cache;
             _env = env;
             _http = http;
             _background = background;
@@ -158,9 +164,18 @@ namespace MyWebSite.Controllers
             FileDetails? file = await FindFile(packageKey, version, fileName);
             if (file is null || !file.IsActive) return NotFound();
 
+            string lockKey = $"dlfail:{file.Id}:{GetClientIp(HttpContext) ?? "unknown"}";
+            if (_cache.TryGetValue(lockKey, out int failCount) && failCount >= MaxFailedAttempts)
+            {
+                if (!string.IsNullOrEmpty(dlToken)) Response.Cookies.Append($"dl_{dlToken}", "err", cookieOpts);
+                return StatusCode(StatusCodes.Status429TooManyRequests, "Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin.");
+            }
+
             if (string.IsNullOrWhiteSpace(password) ||
                 !HashingControl.VerifyPassword(password, file.DownloadPasswordHash))
             {
+                // The 15-minute window restarts on every failure.
+                _cache.Set(lockKey, failCount + 1, FailedAttemptWindow);
                 await SafeAdminLog("Hatalı İndirme Şifre Girişi",
                     $"pkg={packageKey}, ver={version}, file={file.FileNameStored}");
                 if (!string.IsNullOrEmpty(dlToken)) Response.Cookies.Append($"dl_{dlToken}", "err", cookieOpts);

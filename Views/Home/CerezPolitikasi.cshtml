@@ -1,4 +1,6 @@
-﻿@{
+﻿@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@{ bool gaEnabled = !string.IsNullOrWhiteSpace(Configuration["Analytics:GoogleTagId"]); }
+@{
     Layout = null;
 }
 <!DOCTYPE html>
@@ -9,10 +11,10 @@
     <title>Çerez Politikası | @ViewBag.AboutName</title>
     <meta name="description" content="@ViewBag.AboutName web sitesinin çerez politikası, KVKK ve GDPR kapsamında veri işleme esaslarını açıklar.">
     <meta name="robots" content="index,follow">
+    <link rel="canonical" href="@MyWebSite.Classes.SiteInfo.BaseUrl/Cerez-Politikasi" />
     <link rel="icon" href="/favicon.ico" type="image/x-icon">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link href="/vendor/bootstrap-5.3.3/bootstrap.min.css" rel="stylesheet">
+    <link href="/vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet">
     <style>
         body {
             background-color: #f8f9fa;
@@ -98,57 +100,91 @@
     </div>
     <main class="policy-container">
         <p>
-            Bu web sitesi <strong>@ViewBag.AboutName</strong> tarafından kişisel portföy, iletişim ve hizmet tanıtımı amacıyla hazırlanmıştır.
-            Ziyaretçilerimizin deneyimini geliştirmek, site performansını analiz etmek ve hizmetlerimizi optimize etmek için
-            <strong>çerezler (cookies)</strong> kullanılmaktadır.
+            Bu sayfa, <strong>@ViewBag.AboutName</strong> tarafından işletilen kişisel web sitesinde kullanılan çerezleri ve
+            benzer teknolojileri (tarayıcı depolaması) açıklar. Zorunlu olanlar dışındaki çerezler yalnızca izninizle kullanılır.
         </p>
-        <div class="info-box">
-            <i class="bi bi-info-circle text-primary"></i>
-            <span>Bu politika, 6698 sayılı <strong>KVKK</strong> ve <strong>AB GDPR</strong> düzenlemeleri çerçevesinde hazırlanmıştır.</span>
-        </div>
-        <h6 class="mt-4 text-primary"><i class="bi bi-question-circle"></i> Çerez Nedir?</h6>
+        <h2 class="h6 mt-4 text-primary"><i class="bi bi-cookie"></i> Çerez Nedir?</h2>
         <p>
-            Çerezler, ziyaret ettiğiniz internet siteleri tarafından tarayıcınıza kaydedilen küçük metin dosyalarıdır.
-            Bu dosyalar, site tercihlerinizi hatırlamamıza, oturumunuzu sürdürmemize ve site etkileşimlerinizi analiz etmemize yardımcı olur.
+            Çerezler, ziyaret ettiğiniz sitenin tarayıcınıza kaydettiği küçük metin dosyalarıdır. Tarayıcı depolaması (localStorage)
+            ise benzer şekilde tercihlerinizi cihazınızda saklar.
         </p>
-        <h6 class="mt-4 text-primary"><i class="bi bi-layers"></i> Kullanılan Çerez Türleri</h6>
-        <ul>
-            <li><strong>Zorunlu Çerezler:</strong> Site navigasyonu, güvenli oturum açma gibi temel fonksiyonları sağlar.</li>
-            <li><strong>Performans Çerezleri:</strong> Ziyaret sayıları ve sayfa etkileşimlerini anonim olarak analiz eder.</li>
-            <li><strong>Fonksiyonel Çerezler:</strong> Dil, tema ve görüntüleme tercihlerinizi hatırlar.</li>
-            <li><strong>Üçüncü Taraf Çerezleri:</strong> Google Analytics, YouTube, LinkedIn, Instagram ve harita servisleri gibi platformlar tarafından oluşturulabilir.</li>
-        </ul>
-        <h6 class="mt-4 text-primary"><i class="bi bi-sliders"></i> Çerez Yönetimi</h6>
-        <p>
-            Tarayıcı ayarlarınızı değiştirerek çerezleri reddedebilir veya mevcut çerezleri silebilirsiniz.
-            Ancak bazı çerezlerin devre dışı bırakılması web sitesinin düzgün çalışmamasına neden olabilir.
-        </p>
-        <div class="info-box">
-            <strong>Tarayıcı bazlı yönetim bağlantıları:</strong>
-            <ul class="mb-0">
-                <li><a href="https://support.google.com/chrome/answer/95647" target="_blank" rel="noopener noreferrer"><i class="bi bi-google"></i> Google Chrome</a></li>
-                
-                <li>
-                    <a href="https://support.mozilla.org/tr/kb/cerezleri-silme" target="_blank" rel="noopener noreferrer">
-                        <i class="fab fa-firefox-browser"></i> Mozilla Firefox
-                    </a>
-                </li>
-
-                <li><a href="https://support.apple.com/tr-tr/guide/safari/sfri11471/mac" target="_blank" rel="noopener noreferrer"><i class="bi bi-apple"></i> Safari</a></li>
-                <li><a href="https://support.microsoft.com/tr-tr/microsoft-edge" target="_blank" rel="noopener noreferrer"><i class="bi bi-windows"></i> Microsoft Edge</a></li>
-            </ul>
+        <h2 class="h6 mt-4 text-primary"><i class="bi bi-list-check"></i> Kullanılan Çerezler</h2>
+        <div class="table-responsive">
+            <table class="table table-sm table-bordered align-middle small">
+                <thead class="table-light">
+                    <tr><th>Ad</th><th>Tür</th><th>Amaç</th><th>Süre</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><code>__Host-AF</code></td><td>Zorunlu</td><td>Formların sahte isteklere (CSRF) karşı korunması</td><td>Oturum</td></tr>
+                    <tr><td><code>dl_*</code></td><td>Zorunlu</td><td>Şifreli dosya indirme sonucunun sayfaya bildirilmesi</td><td>3 dakika</td></tr>
+                    <tr><td><code>__Host-Auth</code></td><td>Zorunlu</td><td>Yalnızca yönetim paneline giriş yapan site sahibi için oturum</td><td>30 dakika</td></tr>
+                    <tr><td><code>cookieAccepted</code> (localStorage)</td><td>Zorunlu</td><td>Çerez tercihinizin hatırlanması</td><td>Siz silene kadar</td></tr>
+                    @if (gaEnabled)
+                    {
+                    <tr><td><code>_ga</code>, <code>_ga_*</code></td><td>Analitik (Google, üçüncü taraf)</td><td>Ziyaret istatistikleri (Google Analytics)</td><td>En fazla 2 yıl</td></tr>
+                    }
+                </tbody>
+            </table>
         </div>
-        <h6 class="mt-4 text-primary"><i class="bi bi-shield-lock"></i> Kişisel Verilerin Korunması</h6>
         <p>
-            Bu web sitesi, <strong>6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK)</strong> ve
-            <strong>AB Genel Veri Koruma Tüzüğü (GDPR)</strong> kapsamında kişisel verilerinizi yalnızca açık rızanız doğrultusunda işler.
-            İletişim formu üzerinden paylaştığınız bilgiler yalnızca sizinle iletişim kurmak amacıyla kullanılmaktadır.
+            @if (gaEnabled)
+            {
+            <text><strong>Google Analytics</strong> yalnızca çerez bildiriminde <strong>"Kabul Et"</strong> seçtiğinizde yüklenir.
+            "Reddet" seçerseniz hiçbir analitik çerez oluşturulmaz.</text>
+            }
+            else
+            {
+            <text>Sitede analitik veya reklam çerezi kullanılmaz.</text>
+            }
+            <strong>Google Haritalar</strong> ise ancak siz
+            "Haritayı göster" düğmesine bastığınızda yüklenir; bu durumda Google kendi çerezlerini kullanabilir.
+            Sosyal medya simgeleri yalnızca bağlantıdır, sayfa açılırken bu platformlara veri gönderilmez.
         </p>
-        <div class="info-box">
-            <i class="bi bi-envelope text-primary"></i>
-            Çerez politikası veya kişisel verilerle ilgili sorularınız için bize
-            <a href="mailto:@ViewBag.AboutMail" class="fw-semibold">@ViewBag.AboutMail</a> adresinden ulaşabilirsiniz.
-        </div>
+        <h2 class="h6 mt-4 text-primary" id="tercihler"><i class="bi bi-sliders"></i> Tercihlerinizi Değiştirme</h2>
+        <p>Verdiğiniz izni istediğiniz zaman geri alabilir veya yeniden seçim yapabilirsiniz:</p>
+        <p>
+            <button type="button" class="btn btn-outline-primary btn-sm" id="resetConsent"><i class="bi bi-arrow-counterclockwise"></i> Çerez tercihimi sıfırla</button>
+            <span id="consentState" class="small text-muted ms-2"></span>
+        </p>
+        <p>
+            Ayrıca tarayıcı ayarlarınızdan tüm çerezleri silebilir veya engelleyebilirsiniz:
+            <a href="https://support.google.com/chrome/answer/95647?hl=tr" target="_blank" rel="noopener noreferrer">Chrome</a>,
+            <a href="https://support.mozilla.org/tr/kb/cerezleri-silme-web-sitelerinin-bilgilerini-kaldirma" target="_blank" rel="noopener noreferrer">Firefox</a>,
+            <a href="https://support.apple.com/tr-tr/guide/safari/sfri11471/mac" target="_blank" rel="noopener noreferrer">Safari</a>,
+            <a href="https://support.microsoft.com/tr-tr/microsoft-edge/microsoft-edge-de-tanımlama-bilgilerini-silme-63947406-40ac-c3b8-57b9-2a946a29ae09" target="_blank" rel="noopener noreferrer">Edge</a>.
+            Zorunlu çerezleri engellemeniz durumunda iletişim formu ve dosya indirme çalışmayabilir.
+        </p>
+        <h2 class="h6 mt-4 text-primary"><i class="bi bi-shield-lock"></i> Kişisel Veriler</h2>
+        <p>
+            Çerezler ve site kayıtları üzerinden işlenen kişisel veriler hakkında ayrıntılı bilgi ve KVKK kapsamındaki haklarınız için
+            <a href="/Gizlilik-Politikasi">Gizlilik Politikası ve KVKK Aydınlatma Metni</a>'ni inceleyebilirsiniz.
+            Sorularınız için: <a href="mailto:@ViewBag.AboutMail" class="fw-semibold">@ViewBag.AboutMail</a>
+        </p>
+        <p class="small text-muted">Son güncelleme: 30.11.2026</p>
+        <script>
+            (function () {
+                var state = document.getElementById('consentState');
+                function show() {
+                    var v = localStorage.getItem('cookieAccepted');
+                    state.textContent = v === 'true' ? 'Şu an: Google Analytics izinli.' : v === 'denied' ? 'Şu an: analitik çerezler reddedildi.' : 'Şu an: henüz seçim yapılmadı.';
+                }
+                document.getElementById('resetConsent').addEventListener('click', function () {
+                    localStorage.removeItem('cookieAccepted');
+                    // Remove Google Analytics cookies set on this domain.
+                    document.cookie.split(';').map(function (c) { return c.split('=')[0].trim(); })
+                        .filter(function (n) { return n === '_ga' || n.indexOf('_ga_') === 0 || n === '_gid'; })
+                        .forEach(function (n) {
+                            var host = location.hostname.replace(/^www\./, '');
+                            ['', '; domain=' + host, '; domain=.' + host].forEach(function (d) {
+                                document.cookie = n + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/' + d;
+                            });
+                        });
+                    show();
+                    state.textContent += ' Ana sayfada yeniden sorulacak.';
+                });
+                show();
+            })();
+        </script>
         <div class="footer-btns d-flex justify-content-between">
             <a href="/" class="btn btn-outline-secondary">
                 <i class="bi bi-house-door"></i> Ana Sayfaya Dön
@@ -165,6 +201,6 @@
         <br />
         <small><a href="/" target="_blank" rel="noopener noreferrer" class="text-muted">@ViewBag.AboutWebSite</a></small>
     </footer>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/vendor/bootstrap-5.3.3/bootstrap.bundle.min.js"></script>
 </body>
 </html>

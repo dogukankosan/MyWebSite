@@ -14,6 +14,19 @@ namespace MyWebSite.Controllers
     {
         private string? ClientIp => HttpContext.Connection.RemoteIpAddress?.ToString();
 
+        // Failed-login mail throttle: at most one non-lock mail per IP per hour.
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> LastMailByIp = new();
+
+        private static bool ShouldSendFailedLoginMail(string? ip)
+        {
+            string key = ip ?? "unknown";
+            DateTime now = DateTime.UtcNow;
+            foreach (var kv in LastMailByIp)
+                if (now - kv.Value > TimeSpan.FromHours(1))
+                    LastMailByIp.TryRemove(kv.Key, out _);
+            return LastMailByIp.TryAdd(key, now);
+        }
+
         // AdminLoginErrorGet raises an error when the IP has >= 3 failed attempts.
         private async Task<bool> IsIpLockedAsync()
         {
@@ -96,7 +109,8 @@ namespace MyWebSite.Controllers
                 await SQLCrud.InsertUpdateDeleteAsync("AdminLoginInsert", insertParams);
 
                 bool nowLocked = await IsIpLockedAsync();
-                await SendFailedLoginMailAsync(model.UserName, geo, nowLocked);
+                if (nowLocked || ShouldSendFailedLoginMail(ClientIp))
+                    await SendFailedLoginMailAsync(model.UserName, geo, nowLocked);
                 await Logging.LogAdd("Admin Giriş Panelde Hatalı Giriş",
                     nowLocked
                         ? "Kullanıcı 3 defa üst üste hatalı giriş yaptı ve sistem erişimi kilitlendi."
@@ -122,7 +136,7 @@ namespace MyWebSite.Controllers
             string safeUser = WebUtility.HtmlEncode(userName ?? string.Empty);
             string safeGeo = WebUtility.HtmlEncode(geo);
             string safeIp = WebUtility.HtmlEncode(ClientIp ?? "Bilinmiyor");
-            string safeHost = WebUtility.HtmlEncode(Request.Host.ToString());
+            string safeHost = WebUtility.HtmlEncode(SiteInfo.BaseUrl);
             string color = locked ? "#d6336c" : "#e03131";
             string title = locked ? "🚫 Yönetici Girişi Engellendi" : "🚨 Hatalı Yönetici Girişi Tespit Edildi";
             string subject = locked
@@ -151,7 +165,7 @@ namespace MyWebSite.Controllers
       <hr style='border:none;border-top:1px solid #eee;margin:12px 0;'/>
       <p style='color:{color};font-weight:600;'>❗ Şüpheli bir hareketse IP’yi kontrol ediniz.</p>
       <p style='font-size:13px;color:#888;text-align:center;margin-top:15px;'>
-        🔒 Bu uyarı <a href='https://{safeHost}' style='color:#4096FF;text-decoration:none;'>web siteniz</a> tarafından otomatik olarak gönderilmiştir.
+        🔒 Bu uyarı <a href='{safeHost}' style='color:#4096FF;text-decoration:none;'>web siteniz</a> tarafından otomatik olarak gönderilmiştir.
       </p>
     </div>
   </div>

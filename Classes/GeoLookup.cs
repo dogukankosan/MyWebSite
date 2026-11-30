@@ -1,4 +1,4 @@
-using Newtonsoft.Json.Linq;
+﻿using System.Text.Json;
 
 namespace MyWebSite.Classes
 {
@@ -13,9 +13,11 @@ namespace MyWebSite.Classes
             try
             {
                 string response = await Client.GetStringAsync($"http://ip-api.com/json/{Uri.EscapeDataString(ip)}?fields=status,country,city");
-                JObject json = JObject.Parse(response);
-                if (json["status"]?.ToString() != "success") return fallback;
-                string result = $"{json["city"]}, {json["country"]}".Trim(',', ' ');
+                using JsonDocument doc = JsonDocument.Parse(response);
+                JsonElement json = doc.RootElement;
+                string? Get(string name) => json.TryGetProperty(name, out JsonElement v) ? v.GetString() : null;
+                if (Get("status") != "success") return fallback;
+                string result = $"{Get("city")}, {Get("country")}".Trim(',', ' ');
                 return string.IsNullOrEmpty(result) ? fallback : result;
             }
             catch

@@ -85,7 +85,7 @@ namespace MyWebSite.Controllers
             {
                 using MemoryStream ms = new MemoryStream();
                 await model.PdfDosyasi.CopyToAsync(ms);
-                byte[] pdfBytes = ms.ToArray();
+                byte[] pdfBytes = MediaOptimizer.ShrinkPdf(ms.ToArray());
                 byte[] thumbnailBytes = GenerateThumbnail(pdfBytes);
                 List<SqlParameter> p = new()
         {
@@ -174,7 +174,7 @@ namespace MyWebSite.Controllers
                 {
                     using MemoryStream ms = new MemoryStream();
                     await model.PdfDosyasi.CopyToAsync(ms);
-                    pdfBytes = ms.ToArray();
+                    pdfBytes = MediaOptimizer.ShrinkPdf(ms.ToArray());
                     try
                     {
                         thumbnailBytes = GenerateThumbnail(pdfBytes);
@@ -261,7 +261,7 @@ namespace MyWebSite.Controllers
                 using MemoryStream ms = new MemoryStream();
                 img.Save(ms, ImageFormat.Jpeg);
                 rasterizer.Close();
-                return ms.ToArray();
+                return MediaOptimizer.ShrinkImage(ms.ToArray(), MediaOptimizer.CertificateThumbMaxWidth).Data;
             }
             catch (Exception ex)
             {

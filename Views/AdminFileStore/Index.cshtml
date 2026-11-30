@@ -262,24 +262,29 @@
 
         history.replaceState({}, document.title, window.location.pathname);
       }
-      document.querySelectorAll('.delete-form').forEach(form => {
-        form.addEventListener('submit', function (e) {
+      // Delegated: DataTables keeps rows of other pages out of the DOM, so per-form listeners miss them.
+      document.addEventListener('submit', function (e) {
+          const form = e.target.closest('.delete-form');
+          if (!form || form.dataset.confirmed === '1') return;
           e.preventDefault();
+          const cells = form.closest('tr')?.querySelectorAll('td');
+          const fileName = cells && cells.length > 4 ? '"' + cells[4].textContent.trim() + '"' : 'Bu dosya';
           Swal.fire({
-            title: 'Emin misiniz?',
-            text: "Bu dosya kalıcı olarak silinecek!",
+            title: 'Silmek istiyor musunuz?',
+            text: fileName + " kalıcı olarak silinecek! Bu işlem geri alınamaz.",
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#d33',
             cancelButtonColor: '#3085d6',
             confirmButtonText: 'Evet, sil!',
-            cancelButtonText: 'Vazgeç'
+            cancelButtonText: 'Vazgeç',
+            focusCancel: true
           }).then((result) => {
             if (result.isConfirmed) {
+              form.dataset.confirmed = '1';
               form.submit();
             }
           });
-        });
       });
     });
 </script>

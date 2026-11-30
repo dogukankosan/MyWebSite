@@ -3,7 +3,6 @@ using FluentValidation;
 using FluentValidation.AspNetCore;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
-using Microsoft.AspNetCore.HttpOverrides;
 using MyWebSite.Business;
 using MyWebSite.Classes;
 // ── Çökme loglaması: süreç ölmeden önce sebebini logs/ klasörüne yazar ──
@@ -20,6 +19,9 @@ System.Globalization.CultureInfo.DefaultThreadCurrentCulture = trCulture;
 System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = trCulture;
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 builder.Services.AddHttpContextAccessor();
+// Write Turkish characters as-is in HTML instead of &#x11F; entities (<, >, &, quotes are still encoded).
+builder.Services.Configure<Microsoft.Extensions.WebEncoders.WebEncoderOptions>(o =>
+    o.TextEncoderSettings = new System.Text.Encodings.Web.TextEncoderSettings(System.Text.Unicode.UnicodeRanges.All));
 // Persist Data Protection keys so auth cookies and antiforgery tokens survive app pool recycles / restarts.
 // The IIS app pool identity needs write permission on App_Data\keys.
 builder.Services.AddDataProtection()
@@ -62,6 +64,7 @@ builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<HomeDataService>();
 builder.Services.AddSingleton<BackgroundTaskQueue>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<BackgroundTaskQueue>());
+builder.Services.AddHostedService<LogRetentionService>();
 builder.Services.Configure<IpRateLimitOptions>(options =>
 {
     options.EnableEndpointRateLimiting = true;
@@ -92,7 +95,7 @@ builder.Services.Configure<IpRateLimitOptions>(options =>
 builder.Services.AddInMemoryRateLimiting();
 builder.Services.AddSingleton<IRateLimitCounterStore, MemoryCacheRateLimitCounterStore>();
 builder.Services.AddSingleton<IIpPolicyStore, MemoryCacheIpPolicyStore>();
-builder.Services.AddSingleton<IRateLimitConfiguration, RateLimitConfiguration>();
+builder.Services.AddSingleton<IRateLimitConfiguration, ConnectionIpRateLimitConfiguration>();
 builder.Services.AddResponseCompression(options =>
 {
     options.EnableForHttps = true;
@@ -111,10 +114,8 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Home/Error");
     // HSTS is sent by Plesk/IIS (max-age=63072000; includeSubDomains); app.UseHsts() would add a second, conflicting value.
 }
-app.UseForwardedHeaders(new ForwardedHeadersOptions
-{
-    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
-});
+// No UseForwardedHeaders: the site runs in-process on IIS (no reverse proxy/CDN), so the TCP peer is the real client.
+// Trusting X-Forwarded-For would let clients choose their own IP (rate limit, admin lockout, logs).
 app.UseHttpsRedirection();
 app.Use(async (ctx, next) =>
 {
@@ -181,6 +182,8 @@ app.UseAuthorization();
 IHttpContextAccessor httpContextAccessor = app.Services.GetRequiredService<IHttpContextAccessor>();
 SQLCrud.Configure(builder.Configuration, httpContextAccessor);
 Logging.Configure(builder.Configuration, httpContextAccessor);
+// Load the About record once at startup so SiteInfo (site address for mails, sitemap, canonical) is ready immediately.
+_ = app.Services.GetRequiredService<HomeDataService>().GetAboutAsync();
 // SMTP password encryption key (appsettings: Encryption:Key). Without it, existing legacy values
 // can still be read, but new mail passwords cannot be saved.
 if (!HashingControl.Configure(builder.Configuration))

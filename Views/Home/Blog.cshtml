@@ -1,6 +1,10 @@
 ﻿@{
     Layout = null;
 }
+@{
+    // Social preview image: the profile photo from About (absolute URL), like the home page.
+    string blogImage = !string.IsNullOrEmpty((string?)ViewBag.Picture1) ? $"{MyWebSite.Classes.SiteInfo.BaseUrl}{ViewBag.Picture1}" : $"{MyWebSite.Classes.SiteInfo.BaseUrl}/icon-512.png";
+}
 <!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -9,23 +13,21 @@
     <title>Blog | @ViewBag.AboutName</title>
     <meta name="description" content="@ViewBag.AboutName tarafından yazılım, teknoloji, ERP sistemleri ve veri analizi üzerine paylaşımlar." />
     <meta name="keywords" content="yazılım, teknoloji, veri analizi, ERP, Logo ERP, C#, SQL, @ViewBag.AboutName, blog" />
-    <meta name="author" content="Doğukan Koşan" />
-    <meta name="robots" content="index, follow" />
+    <meta name="author" content="@ViewBag.AboutName" />
+    <meta name="robots" content="noindex, follow" /> @* Under construction: keep out of search results until it has content. *@
     <meta property="og:title" content="Blog | @ViewBag.AboutName" />
     <meta property="og:description" content="@ViewBag.AboutName'ın yazılım, teknoloji ve veri analizi üzerine paylaşımları." />
-    <meta property="og:image" content="/og-image.png" />
-    <meta property="og:url" content="https://@Context.Request.Host/Blog" />
+    <meta property="og:image" content="@blogImage" />
+    <meta property="og:url" content="@MyWebSite.Classes.SiteInfo.BaseUrl/Blog" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Blog | @ViewBag.AboutName" />
     <meta name="twitter:description" content="@ViewBag.AboutName tarafından yazılım ve teknoloji içerikleri." />
-    <meta name="twitter:image" content="/og-image.png" />
+    <meta name="twitter:image" content="@blogImage" />
     <link rel="icon" href="/favicon.ico" type="image/x-icon" sizes="32x32" />
-    <link rel="canonical" href="https://@Context.Request.Host/Blog" />
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-    <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link rel="canonical" href="@MyWebSite.Classes.SiteInfo.BaseUrl/Blog" />
+    <link href="/vendor/bootstrap-5.3.3/bootstrap.min.css" rel="stylesheet">
+    <link href="/vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet">
     <style>
         .centered-image {
             position: absolute;
@@ -61,7 +63,7 @@
             color: #fff;
             height: 100vh;
             margin: 0;
-            background: linear-gradient(rgba(0, 0, 50, 0.6), rgba(0, 0, 70, 0.6)), url('/stars-7088.gif') center center / cover no-repeat fixed;
+            background: linear-gradient(rgba(0, 0, 50, 0.6), rgba(0, 0, 70, 0.6)), url('/stars.webp') center center / cover no-repeat fixed;
             background-color: #001b44;
             display: flex;
             flex-direction: column;
@@ -203,7 +205,7 @@
 <body>
     <main class="text-center" role="main" aria-label="Blog gelişim sayfası">
         <div class="centered-image">
-            <img src="https://iili.io/K8zaAAB.webp" alt="Blog Başlangıç Görseli" />
+            <img src="/userThema/img/blog-hero.webp" width="800" height="800" alt="Blog Başlangıç Görseli" fetchpriority="high" />
         </div>
         <br /><br /><br />
         <h1><i class="bi bi-code-slash text-warning"></i> Blog Yapım Aşamasında</h1>
@@ -235,6 +237,6 @@
         <a href="/Cerez-Politikasi">Çerez Politikası</a> •
         <a href="/Gizlilik-Politikasi">Gizlilik Politikası</a>
     </footer>
-    <script defer src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script defer src="/vendor/bootstrap-5.3.3/bootstrap.bundle.min.js"></script>
 </body>
 </html>
