@@ -1,4 +1,4 @@
-using Ghostscript.NET;
+﻿using Ghostscript.NET;
 using Ghostscript.NET.Processor;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -13,6 +13,26 @@ namespace MyWebSite.Classes
         public const int ProjectImageMaxWidth = 1600;
         public const int AboutImageMaxWidth = 1200;
         public const int CertificateThumbMaxWidth = 1000;
+
+        // WebP copy for browsers that accept it (SkiaSharp). Returns null when encoding fails or the
+        // result is not smaller, so the caller keeps serving the original JPEG/PNG.
+        public static byte[]? ToWebp(byte[] src, int quality = 78)
+        {
+            try
+            {
+                using SkiaSharp.SKBitmap? bitmap = SkiaSharp.SKBitmap.Decode(src);
+                if (bitmap == null) return null;
+                using SkiaSharp.SKData? data = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Webp, quality);
+                if (data == null) return null;
+                byte[] webp = data.ToArray();
+                return webp.Length > 0 && webp.Length < src.Length ? webp : null;
+            }
+            catch (Exception ex)
+            {
+                Logging.WriteToFile("WebP dönüştürülemedi", ex.ToString());
+                return null;
+            }
+        }
 
         // Ghostscript DLL is not thread-safe in-process.
         private static readonly object GhostscriptLock = new();

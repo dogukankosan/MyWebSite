@@ -27,8 +27,10 @@ namespace MyWebSite.Controllers
 
         private async Task<IActionResult> Serve(string kind, int id)
         {
-            HomeDataService.ImageResult? image = await _data.GetImageAsync(kind, id);
+            bool acceptsWebp = Request.Headers.Accept.ToString().Contains("image/webp", StringComparison.OrdinalIgnoreCase);
+            HomeDataService.ImageResult? image = await _data.GetImageAsync(kind, id, acceptsWebp);
             if (image == null) return NotFound();
+            Response.Headers["Vary"] = "Accept"; // same URL, format depends on the Accept header
             Response.Headers["Cache-Control"] = "public, max-age=2592000, immutable"; // 30 days; URL changes on update
             Response.Headers["X-Content-Type-Options"] = "nosniff";
             return File(image.Data, image.ContentType);

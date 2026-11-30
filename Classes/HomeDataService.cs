@@ -164,12 +164,18 @@ namespace MyWebSite.Classes
         // kind: about (id = 1|2), project, cert. Returns null when not found / inactive.
         // Only found images are cached: caching "not found" would let anyone fill memory by
         // requesting millions of random ids. A miss is a cheap primary-key lookup.
-        public async Task<ImageResult?> GetImageAsync(string kind, int id)
+        // webp = the browser sent "Accept: image/webp"; a WebP copy is made from the resized image and cached separately.
+        public async Task<ImageResult?> GetImageAsync(string kind, int id, bool webp = false)
         {
-            string key = $"img:{kind}:{id}";
+            string key = $"img:{kind}:{id}:{(webp ? "webp" : "orig")}";
             if (_cache.TryGetValue(key, out ImageResult? cached) && cached != null)
                 return cached;
-            ImageResult? image = await LoadImageAsync(kind, id);
+            ImageResult? image = webp ? await GetImageAsync(kind, id, false) : await LoadImageAsync(kind, id);
+            if (webp && image != null)
+            {
+                byte[]? converted = MediaOptimizer.ToWebp(image.Data);
+                if (converted != null) image = new ImageResult(converted, "image/webp");
+            }
             if (image != null)
             {
                 MemoryCacheEntryOptions options = new() { AbsoluteExpirationRelativeToNow = ImageTtl };
