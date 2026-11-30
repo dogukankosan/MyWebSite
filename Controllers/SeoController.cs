@@ -35,16 +35,17 @@ namespace MyWebSite.Controllers
             string root = SiteInfo.BaseUrl.Length > 0 ? SiteInfo.BaseUrl : $"{Request.Scheme}://{Request.Host}";
             // Home page changes whenever the admin edits content (SiteCache.Version = time of last change).
             DateTime homeChanged = new DateTime(SiteCache.Version, DateTimeKind.Utc);
-            (string Path, DateTime Changed, string Freq, string Priority)[] urls =
+            // changefreq/priority are left out: Google ignores both, only loc + lastmod matter.
+            (string Path, DateTime Changed)[] urls =
             {
-                ("/", homeChanged > BuildDate ? homeChanged : BuildDate, "weekly", "1.0"),
-                ("/Cerez-Politikasi", BuildDate, "yearly", "0.2"),
-                ("/Gizlilik-Politikasi", BuildDate, "yearly", "0.2")
+                ("/", homeChanged > BuildDate ? homeChanged : BuildDate),
+                ("/Cerez-Politikasi", BuildDate),
+                ("/Gizlilik-Politikasi", BuildDate)
                 // Blog is left out while it is under construction (noindex).
             };
             StringBuilder sb = new("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
             foreach (var u in urls)
-                sb.Append($"  <url>\n    <loc>{root}{u.Path}</loc>\n    <lastmod>{u.Changed:yyyy-MM-dd}</lastmod>\n    <changefreq>{u.Freq}</changefreq>\n    <priority>{u.Priority}</priority>\n  </url>\n");
+                sb.Append($"  <url>\n    <loc>{root}{u.Path}</loc>\n    <lastmod>{u.Changed:yyyy-MM-dd}</lastmod>\n  </url>\n");
             sb.Append("</urlset>\n");
             return Content(sb.ToString(), "application/xml", Encoding.UTF8);
         }
@@ -75,16 +76,17 @@ namespace MyWebSite.Controllers
             sb.Append($"# {about.AboutName}\n\n");
             if (!string.IsNullOrWhiteSpace(about.AboutTitle)) sb.Append($"> {about.AboutTitle}\n\n");
             if (summary.Length > 0) sb.Append(summary).Append("\n\n");
+            if (!string.IsNullOrWhiteSpace(about.AboutAdress)) sb.Append($"Konum: {about.AboutAdress}\n\n");
             sb.Append("## Sayfalar\n\n");
             sb.Append($"- [Ana sayfa]({root}/): Hakkımda, eğitim, sertifikalar, iş deneyimi, beceriler, projeler ve iletişim\n");
             sb.Append($"- [Gizlilik Politikası ve KVKK Aydınlatma Metni]({root}/Gizlilik-Politikasi)\n");
             sb.Append($"- [Çerez Politikası]({root}/Cerez-Politikasi)\n\n");
             sb.Append("## İletişim\n\n");
-            if (!string.IsNullOrWhiteSpace(about.AboutMail)) sb.Append($"- E-posta: {about.AboutMail}\n");
-            if (!string.IsNullOrWhiteSpace(about.AboutAdress)) sb.Append($"- Konum: {about.AboutAdress}\n");
+            // Every list item is a Markdown link (llmstxt.org); parsers skip plain lines.
+            if (!string.IsNullOrWhiteSpace(about.AboutMail)) sb.Append($"- [E-posta](mailto:{about.AboutMail})\n");
             var social = await _data.GetSocialAsync();
-            foreach (string? link in new[] { social.LinkedinLink, social.GithubLink })
-                if (!string.IsNullOrWhiteSpace(link) && link.StartsWith("http")) sb.Append($"- {link}\n");
+            foreach ((string Name, string? Link) s in new[] { ("LinkedIn", social.LinkedinLink), ("GitHub", social.GithubLink) })
+                if (!string.IsNullOrWhiteSpace(s.Link) && s.Link.StartsWith("http")) sb.Append($"- [{s.Name}]({s.Link})\n");
             return Content(sb.ToString(), "text/markdown", Encoding.UTF8);
         }
 

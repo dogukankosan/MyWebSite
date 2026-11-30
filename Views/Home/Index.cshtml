@@ -8,7 +8,7 @@
     // Description from the About texts (admin-editable); ~155 chars is what search engines show.
     string aboutText = System.Text.RegularExpressions.Regex.Replace((string?)ViewBag.AboutDetails1 ?? string.Empty, @"\s+", " ").Trim();
     string seoDescription = $"{seoName} — {seoTitle}. {aboutText}";
-    if (seoDescription.Length > 160) seoDescription = seoDescription[..seoDescription.LastIndexOf(' ', 157)] + "…";
+    if (seoDescription.Length > 140) seoDescription = seoDescription[..seoDescription.LastIndexOf(' ', 137)] + "…"; // ~920px Google desktop cut
     string gaId = Configuration["Analytics:GoogleTagId"] ?? string.Empty;
     string seoImage = !string.IsNullOrEmpty((string?)ViewBag.Picture1) ? $"{MyWebSite.Classes.SiteInfo.BaseUrl}{ViewBag.Picture1}" : $"{siteRoot}userThema/img/my1.jpeg";
 }
@@ -272,7 +272,8 @@
         if (!string.IsNullOrWhiteSpace((string?)ViewBag.AboutMail)) jsonLd["email"] = $"mailto:{ViewBag.AboutMail}";
         if (!string.IsNullOrWhiteSpace((string?)ViewBag.AboutAdress)) jsonLd["address"] = new Dictionary<string, string> { ["@type"] = "PostalAddress", ["addressLocality"] = (string)ViewBag.AboutAdress, ["addressCountry"] = "TR" };
     }
-    <script type="application/ld+json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(jsonLd))</script> @{
+    @* ProfilePage (Google profile-page rich result) with the Person as its main entity. *@
+    <script type="application/ld+json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object> { ["@context"] = "https://schema.org", ["@type"] = "ProfilePage", ["url"] = siteRoot, ["name"] = $"{seoName} | {seoTitle}", ["mainEntity"] = jsonLd.Where(kv => kv.Key != "@context").ToDictionary(kv => kv.Key, kv => kv.Value) }))</script> @{
         var message = TempData["Message"] as string;
         }
     <script> document.addEventListener('DOMContentLoaded', function () { var message = '@message'; if (message === "success") { Swal.fire({ title: 'Başarılı!', text: 'Mesajınız başarılı bir şekilde iletildi.', icon: 'success', confirmButtonText: 'Tamam' }); } else if (message === "error") { Swal.fire({ title: 'Hata!', text: 'Mesajınız iletilemedi. Lütfen tekrar deneyiniz.', icon: 'error', confirmButtonText: 'Tamam' }); } }); </script>

@@ -34,6 +34,13 @@ builder.Services.AddControllersWithViews(options =>
         // Drop cached public-site data after any admin write.
         options.Filters.Add<InvalidateSiteCacheFilter>();
     });
+// TempData cookie (and its deletion header) must carry Secure like the other cookies.
+builder.Services.Configure<Microsoft.AspNetCore.Mvc.CookieTempDataProviderOptions>(o =>
+{
+    o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    o.Cookie.SameSite = SameSiteMode.Lax;
+    o.Cookie.HttpOnly = true;
+});
 builder.Services.AddFluentValidationAutoValidation(fv => fv.DisableDataAnnotationsValidation = true);
 builder.Services.AddFluentValidationClientsideAdapters();
 builder.Services.AddValidatorsFromAssemblyContaining<ContactValidator>();
