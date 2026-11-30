@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MyWebSite.Classes;
 using System.Text;
@@ -61,6 +61,31 @@ namespace MyWebSite.Controllers
             sb.Append("Preferred-Languages: tr, en\n");
             if (SiteInfo.BaseUrl.Length > 0) sb.Append($"Canonical: {SiteInfo.BaseUrl}/.well-known/security.txt\n");
             return Content(sb.ToString(), "text/plain", Encoding.UTF8);
+        }
+
+        // llms.txt (llmstxt.org): short Markdown summary of the site for AI assistants / AI search engines.
+        [HttpGet("/llms.txt")]
+        [ResponseCache(Duration = 86400)]
+        public async Task<IActionResult> LlmsTxt()
+        {
+            var about = await _data.GetAboutAsync();
+            string root = SiteInfo.BaseUrl.Length > 0 ? SiteInfo.BaseUrl : $"{Request.Scheme}://{Request.Host}";
+            string summary = System.Text.RegularExpressions.Regex.Replace(about.AboutDetails1 ?? string.Empty, @"\s+", " ").Trim();
+            StringBuilder sb = new();
+            sb.Append($"# {about.AboutName}\n\n");
+            if (!string.IsNullOrWhiteSpace(about.AboutTitle)) sb.Append($"> {about.AboutTitle}\n\n");
+            if (summary.Length > 0) sb.Append(summary).Append("\n\n");
+            sb.Append("## Sayfalar\n\n");
+            sb.Append($"- [Ana sayfa]({root}/): Hakkımda, eğitim, sertifikalar, iş deneyimi, beceriler, projeler ve iletişim\n");
+            sb.Append($"- [Gizlilik Politikası ve KVKK Aydınlatma Metni]({root}/Gizlilik-Politikasi)\n");
+            sb.Append($"- [Çerez Politikası]({root}/Cerez-Politikasi)\n\n");
+            sb.Append("## İletişim\n\n");
+            if (!string.IsNullOrWhiteSpace(about.AboutMail)) sb.Append($"- E-posta: {about.AboutMail}\n");
+            if (!string.IsNullOrWhiteSpace(about.AboutAdress)) sb.Append($"- Konum: {about.AboutAdress}\n");
+            var social = await _data.GetSocialAsync();
+            foreach (string? link in new[] { social.LinkedinLink, social.GithubLink })
+                if (!string.IsNullOrWhiteSpace(link) && link.StartsWith("http")) sb.Append($"- {link}\n");
+            return Content(sb.ToString(), "text/markdown", Encoding.UTF8);
         }
 
         [HttpGet("/site.webmanifest")]

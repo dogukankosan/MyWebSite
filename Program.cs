@@ -161,6 +161,17 @@ app.Use(async (ctx, next) =>
     }
     await next();
 });
+// HEAD = GET without a body. Attribute-routed [HttpGet] actions reject HEAD with 405, and SEO tools/crawlers
+// often probe robots.txt, sitemap.xml and pages with HEAD first.
+app.Use(async (ctx, next) =>
+{
+    if (!HttpMethods.IsHead(ctx.Request.Method)) { await next(); return; }
+    ctx.Request.Method = HttpMethods.Get;
+    Stream originalBody = ctx.Response.Body;
+    ctx.Response.Body = Stream.Null;
+    try { await next(); }
+    finally { ctx.Response.Body = originalBody; ctx.Request.Method = HttpMethods.Head; }
+});
 app.UseResponseCompression();
 app.UseStaticFiles(new StaticFileOptions
 {
