@@ -415,6 +415,22 @@
         if (!phoneInput.value.trim() || !phoneInput.value.startsWith(countrySelect.value)) {
             phoneInput.value = countrySelect.value + ' ';
         }
+        // Instant hint on blur; the server (ContactValidator) is the real check.
+        const phoneError = document.getElementById('phoneError');
+        function phoneLengthMessage() {
+            const code = countrySelect.value;
+            const national = phoneInput.value.replace(new RegExp(`^\\${code}\\s?`), '').replace(/\D/g, '');
+            if (national.length === 0) return '';
+            if (code === '+90') {
+                if (national.length !== 10 || !'23458'.includes(national[0]))
+                    return 'Geçerli bir Türkiye numarası giriniz. (10 hane, +90 532 123 45 67 gibi)';
+                return '';
+            }
+            const total = code.replace(/\D/g, '').length + national.length;
+            return total < 8 || total > 15 ? 'Seçilen ülke için geçerli bir telefon numarası giriniz.' : '';
+        }
+        phoneInput.addEventListener('blur', function () { phoneError.textContent = phoneLengthMessage(); });
+        phoneInput.addEventListener('input', function () { if (phoneError.textContent && !phoneLengthMessage()) phoneError.textContent = ''; });
         phoneInput.addEventListener('focus', function() {
             setTimeout(() => {
                 phoneInput.setSelectionRange(phoneInput.value.length, phoneInput.value.length);

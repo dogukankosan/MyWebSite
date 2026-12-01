@@ -252,7 +252,8 @@
     .container-fluid::before {
         content: "";
         position: absolute;
-        width: 15%;
+        /* At least reach the left edge of the centered .container (1320px max + 12px padding) so no gap opens on wide / zoomed-out screens. */
+        width: max(15%, calc(50% - 648px + 1px));
         height: 100%;
         top: 0;
         left: 0;

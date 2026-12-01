@@ -1,5 +1,6 @@
 ﻿using FluentValidation;
 using MyWebSite.Models;
+using PhoneNumbers;
 
 namespace MyWebSite.Business
 {
@@ -19,11 +20,16 @@ namespace MyWebSite.Business
                 .Matches(@"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$").WithMessage("Geçerli bir alan adı giriniz.").WithMessage("E-posta adresi '.com' içermelidir.");
 
             RuleFor(x => x.ContactPhone)
+            .Cascade(CascadeMode.Stop) // show only the first failing message
             .NotEmpty().WithMessage("Telefon numarası boş geçilemez.")
             .MinimumLength(7).WithMessage("Telefon numarası en az 7 karakter olmalıdır.")
             .MaximumLength(25).WithMessage("Telefon numarası en fazla 25 karakter olabilir.")
             .Matches(@"^\+?[0-9\s\-\(\)]{7,25}$")
-                .WithMessage("Geçerli bir telefon numarası giriniz. (+90 532 123 4567 gibi)");
+                .WithMessage("Geçerli bir telefon numarası giriniz. (+90 532 123 4567 gibi)")
+            .Must(BeValidPhoneNumber)
+                .WithMessage(p => p.ContactPhone.TrimStart().StartsWith("+90")
+                    ? "Geçerli bir Türkiye numarası giriniz. (10 hane, +90 532 123 45 67 gibi)"
+                    : "Seçilen ülke için geçerli bir telefon numarası giriniz.");
 
             RuleFor(user => user.ContactSubject)
                 .NotEmpty().WithMessage("Konu boş geçilemez.")
@@ -32,6 +38,23 @@ namespace MyWebSite.Business
             RuleFor(user => user.ContactMessage)
                 .NotEmpty().WithMessage("Mesaj boş geçilemez.")
                 .Length(4, 500).WithMessage("Mesaj 4 ile 500 karakter arasında olmalıdır.");
+        }
+
+        private static readonly PhoneNumberUtil PhoneUtil = PhoneNumberUtil.GetInstance();
+
+        // Google libphonenumber: checks length and number ranges per country (the form always sends "+<code> ...").
+        // Numbers without a country code are treated as Turkish.
+        private static bool BeValidPhoneNumber(string? phone)
+        {
+            if (string.IsNullOrWhiteSpace(phone)) return true; // NotEmpty reports this case
+            try
+            {
+                return PhoneUtil.IsValidNumber(PhoneUtil.Parse(phone, "TR"));
+            }
+            catch (NumberParseException)
+            {
+                return false;
+            }
         }
     }
 }
