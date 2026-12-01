@@ -430,6 +430,16 @@
             return total < 8 || total > 15 ? 'Seçilen ülke için geçerli bir telefon numarası giriniz.' : '';
         }
         phoneInput.addEventListener('blur', function () { phoneError.textContent = phoneLengthMessage(); });
+
+        // Email: browsers send Turkish-character domains as punycode ("xn--"), which the pattern alone does not catch.
+        const emailInput = document.getElementById('email');
+        const emailError = document.getElementById('emailError');
+        function emailMessage() {
+            const v = emailInput.value;
+            return /xn--/i.test(v) || /[^\x00-\x7F]/.test(v) ? 'E-posta adresinde Türkçe karakter (ç, ğ, ı, ö, ş, ü) kullanılamaz.' : '';
+        }
+        emailInput.addEventListener('blur', function () { emailError.textContent = emailMessage(); });
+        emailInput.addEventListener('input', function () { if (emailError.textContent && !emailMessage()) emailError.textContent = ''; });
         phoneInput.addEventListener('input', function () { if (phoneError.textContent && !phoneLengthMessage()) phoneError.textContent = ''; });
         phoneInput.addEventListener('focus', function() {
             setTimeout(() => {

@@ -14,10 +14,14 @@ namespace MyWebSite.Business
                 .Matches(@"^[a-zA-ZğüşöçİĞÜŞÖÇ\s]+$").WithMessage("İsim yalnızca harflerden oluşmalıdır.");
 
             RuleFor(mail => mail.ContactMail)
+                .Cascade(CascadeMode.Stop)
                 .NotEmpty().WithMessage("E-posta boş geçilemez.")
+                // Browsers convert Turkish-character domains to punycode ("xn--...") before sending, so check that first.
+                .Must(m => !m.Contains("xn--", StringComparison.OrdinalIgnoreCase) && m.All(ch => ch < 128))
+                    .WithMessage("E-posta adresinde Türkçe karakter (ç, ğ, ı, ö, ş, ü) kullanılamaz.")
                 .Length(5, 75).WithMessage("E-posta 5 ile 75 karakter arasında olmalıdır.")
                 .EmailAddress().WithMessage("Geçerli bir e-posta adresi giriniz.")
-                .Matches(@"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$").WithMessage("Geçerli bir alan adı giriniz.").WithMessage("E-posta adresi '.com' içermelidir.");
+                .Matches(@"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$").WithMessage("Geçerli bir e-posta adresi giriniz. (ornek@alanadi.com gibi)");
 
             RuleFor(x => x.ContactPhone)
             .Cascade(CascadeMode.Stop) // show only the first failing message
