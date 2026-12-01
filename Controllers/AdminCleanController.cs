@@ -28,7 +28,7 @@ namespace MyWebSite.Controllers
         [HttpPost("TumunuSil")]
         public async Task<IActionResult> ClearAll(string target, string? returnUrl)
         {
-            string back = !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? returnUrl : "/AdminHome/Index";
+            string back = !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? returnUrl : "/Admin/Anasayfa";
             if (!ClearTargets.TryGetValue(target ?? string.Empty, out string? name))
             {
                 TempData["Type"] = "error";
