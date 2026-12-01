@@ -86,9 +86,16 @@ namespace MyWebSite.Controllers
                     };
                 });
                 Projects? result = project.FirstOrDefault();
-                if (result?.Base64Pictures != null)
+                if (result == null)
+                {
+                    // Unknown ID: don't render an empty form that could be saved as ID 0.
+                    TempData["Type"] = "error";
+                    TempData["Message"] = "Proje bulunamadı.";
+                    return Redirect("/AdminProje/Liste");
+                }
+                if (result.Base64Pictures != null)
                     ViewData["picture"] = "data:image/jpeg;base64," + result.Base64Pictures;
-                return View(result ?? new Projects());
+                return View(result);
             }
             catch (Exception ex)
             {
