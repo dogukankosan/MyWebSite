@@ -38,7 +38,8 @@
 ## 📸 Ekran Görüntüsü
 
 
-<img width="1912" height="1013" alt="myweb" src="https://github.com/user-attachments/assets/d16058e3-f411-4e10-a742-aabf3a8e3411" />
+<img width="1905" height="993" alt="xx" src="https://github.com/user-attachments/assets/8782b66b-4af3-4e35-9677-cc58a6350942" />
+
 
 
 
