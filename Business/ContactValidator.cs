@@ -11,7 +11,8 @@ namespace MyWebSite.Business
             RuleFor(user => user.ContactName)
                 .NotEmpty().WithMessage("İsminiz boş geçilemez.")
                 .Length(2, 75).WithMessage("İsim 2 ile 75 karakter arasında olmalıdır.")
-                .Matches(@"^[a-zA-ZğüşöçİĞÜŞÖÇ\s]+$").WithMessage("İsim yalnızca harflerden oluşmalıdır.");
+                // Any Unicode letter (incl. ı, é, ß), plus space, hyphen, apostrophe and dot inside the name.
+                .Matches(@"^\p{L}[\p{L}\s'’.\-]*$").WithMessage("İsim yalnızca harf, boşluk, tire, kesme işareti ve noktadan oluşabilir.");
 
             RuleFor(mail => mail.ContactMail)
                 .Cascade(CascadeMode.Stop)

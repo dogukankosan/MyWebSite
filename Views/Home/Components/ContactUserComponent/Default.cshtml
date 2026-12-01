@@ -27,7 +27,8 @@
                                required 
                                minlength="2" 
                                maxlength="75" 
-                               pattern="^[a-zA-ZğüşöçİĞÜŞÖÇ\s]+$"
+                               pattern="[\p{L}][\p{L}\s'’.\-]*"
+                               title="Yalnızca harf, boşluk, tire (-), kesme işareti (') ve nokta kullanılabilir."
                         />
                         <label for="ContactName">İsminiz</label>
                         <span id="nameError" class="text-danger" style="margin-top: 5px; display: block;"></span>
