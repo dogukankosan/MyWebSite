@@ -146,7 +146,7 @@ namespace MyWebSite.Controllers
             }
             int existsOther = await SQLCrud.ExecuteScalarAsync<int>(
                 @"SELECT CASE WHEN EXISTS (
-                  SELECT 1 FROM dbo.Icons WITH (NOLOCK)
+                  SELECT 1 FROM dbo.Icons
                   WHERE Icon = @p AND ID <> @id
               ) THEN 1 ELSE 0 END",
                 new List<SqlParameter>

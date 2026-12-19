@@ -32,7 +32,7 @@ namespace MyWebSite.Classes
                          AboutName, AboutDetails2, IFrameAdress,
                          CAST(CASE WHEN Picture1 IS NULL THEN 0 ELSE 1 END AS bit) AS HasPicture1,
                          CAST(CASE WHEN Picture2 IS NULL THEN 0 ELSE 1 END AS bit) AS HasPicture2
-                  FROM About WITH (NOLOCK) ORDER BY ID",
+                  FROM About ORDER BY ID",
                 null,
                 r => new About
                 {
@@ -76,7 +76,7 @@ namespace MyWebSite.Classes
             List<Projects> list = await SQLCrud.ExecuteModelListAsync(
                 @"SELECT ID, ProjectName, ProjectDescription, ProjectGithubLink, ProjectLink, Status,
                          CAST(CASE WHEN ProjectImg IS NULL THEN 0 ELSE 1 END AS bit) AS HasImg
-                  FROM Projects WITH (NOLOCK) WHERE Status = 1",
+                  FROM Projects WHERE Status = 1",
                 null,
                 r => new Projects
                 {
@@ -97,7 +97,7 @@ namespace MyWebSite.Classes
             List<CertificateModel> list = await SQLCrud.ExecuteModelListAsync(
                 @"SELECT Id, CertificateName, CertificateDescription, UploadDate, IsActive,
                          CAST(CASE WHEN CertificateThumbnail IS NULL THEN 0 ELSE 1 END AS bit) AS HasThumb
-                  FROM dbo.Certificates WITH (NOLOCK) WHERE IsActive = 1",
+                  FROM dbo.Certificates WHERE IsActive = 1",
                 null,
                 r => new CertificateModel
                 {
@@ -189,14 +189,14 @@ namespace MyWebSite.Classes
         {
             (string sql, int maxWidth) = kind switch
             {
-                "about" when id == 1 => ("SELECT TOP 1 Picture1 FROM About WITH (NOLOCK) ORDER BY ID", 900),
-                "about" when id == 2 => ("SELECT TOP 1 Picture2 FROM About WITH (NOLOCK) ORDER BY ID", 900),
-                "project" => ("SELECT ProjectImg FROM Projects WITH (NOLOCK) WHERE ID = @Id AND Status = 1", 800),
+                "about" when id == 1 => ("SELECT TOP 1 Picture1 FROM About ORDER BY ID", 900),
+                "about" when id == 2 => ("SELECT TOP 1 Picture2 FROM About ORDER BY ID", 900),
+                "project" => ("SELECT ProjectImg FROM Projects WHERE ID = @Id AND Status = 1", 800),
                 // Lightbox on the home page: stored size (uploads are capped at MediaOptimizer.ProjectImageMaxWidth).
-                "project-full" => ("SELECT ProjectImg FROM Projects WITH (NOLOCK) WHERE ID = @Id AND Status = 1", MediaOptimizer.ProjectImageMaxWidth),
+                "project-full" => ("SELECT ProjectImg FROM Projects WHERE ID = @Id AND Status = 1", MediaOptimizer.ProjectImageMaxWidth),
                 // Admin panel: inactive projects too. Only reachable through the [Authorize] AdminProjects controller.
                 "project-admin" => ("SELECT ProjectImg FROM Projects WHERE ID = @Id", 800),
-                "cert" => ("SELECT CertificateThumbnail FROM dbo.Certificates WITH (NOLOCK) WHERE Id = @Id AND IsActive = 1", 1000),
+                "cert" => ("SELECT CertificateThumbnail FROM dbo.Certificates WHERE Id = @Id AND IsActive = 1", 1000),
                 _ => (string.Empty, 0)
             };
             if (sql.Length == 0) return null;

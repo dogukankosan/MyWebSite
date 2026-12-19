@@ -89,7 +89,7 @@ GO
 IF OBJECT_ID(N'[dbo].[Contact]', N'U') IS NULL
 CREATE TABLE [dbo].[Contact] (
     [ID] int IDENTITY(1,1) NOT NULL,
-    [ContactName] varchar(75) NOT NULL,
+    [ContactName] nvarchar(75) NOT NULL,
     [ContactMail] varchar(75) NOT NULL,
     [ContactPhone] varchar(30) NOT NULL,
     [ContactSubject] nvarchar(75) NOT NULL,
@@ -1492,4 +1492,10 @@ FROM (VALUES
 ) AS v(Icon)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.Icons i WHERE i.Icon = v.Icon);
 SELECT @@ROWCOUNT AS Inserted;
+GO
+
+-- 2026-12-19_ContactName_NVarchar: Contact.ContactName varchar(75) -> nvarchar(75) (any Unicode letter, ContactAdd already takes NVARCHAR).
+IF EXISTS (SELECT 1 FROM sys.columns c JOIN sys.types t ON t.user_type_id = c.user_type_id
+           WHERE c.object_id = OBJECT_ID(N'dbo.Contact') AND c.name = N'ContactName' AND t.name = N'varchar')
+    ALTER TABLE dbo.Contact ALTER COLUMN ContactName nvarchar(75) COLLATE Turkish_CI_AS NOT NULL;
 GO
