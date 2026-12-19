@@ -30,3 +30,6 @@ App_Data/
 # Native binaries (Ghostscript DLL, 24 MB) - kept out of the repo, copy manually
 Native/
 
+
+# Veritabanı yedekleri (repo herkese açık, asla gönderilmez)
+*.bak
