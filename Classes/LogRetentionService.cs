@@ -23,6 +23,16 @@ namespace MyWebSite.Classes
                     {
                         Logging.WriteToFile("Log saklama temizliği başarısız", ex.ToString());
                     }
+                    // Blog uploads never attached to a saved post (editor closed without saving).
+                    try
+                    {
+                        await SQLCrud.ExecuteOrThrowAsync("BlogMediaCleanup",
+                            new List<System.Data.SqlClient.SqlParameter> { new("@Hours", 48) });
+                    }
+                    catch (Exception ex)
+                    {
+                        Logging.WriteToFile("Blog medya temizliği başarısız", ex.ToString());
+                    }
                     await Task.Delay(TimeSpan.FromHours(24), stoppingToken);
                 }
             }

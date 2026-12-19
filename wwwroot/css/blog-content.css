@@ -1,0 +1,236 @@
+/* Rendered blog post content (public post page + admin editor preview). Dark theme, IDE-style code blocks. */
+.post-content {
+    --pc-text: #d6deeb;
+    --pc-muted: #9aa8bd;
+    --pc-heading: #ffffff;
+    --pc-accent: #ffc107;
+    --pc-link: #7cc4ff;
+    --pc-border: #23324d;
+    --pc-surface: #0f1a2e;
+    --pc-code-bg: #1e1e1e;
+    --pc-strong: #ffffff;
+    --pc-quote: #c7d3e6;
+    --pc-quote-bg: rgba(124, 196, 255, .06);
+    --pc-inline-bg: rgba(255, 193, 7, .1);
+    --pc-inline-fg: #ffd666;
+    --pc-inline-border: rgba(255, 193, 7, .2);
+    --pc-kbd-bg: #2a3550;
+    --pc-kbd-border: #3b4a6b;
+    --pc-stripe: rgba(255, 255, 255, .02);
+    --pc-img-shadow: rgba(0, 0, 0, .35);
+    color: var(--pc-text);
+    font-size: 1.075rem;
+    line-height: 1.8;
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+}
+
+    .post-content > :first-child { margin-top: 0; }
+
+    .post-content h1, .post-content h2, .post-content h3, .post-content h4, .post-content h5, .post-content h6 {
+        color: var(--pc-heading);
+        font-weight: 700;
+        line-height: 1.3;
+        margin: 2.2rem 0 1rem;
+        scroll-margin-top: 90px;
+    }
+
+    .post-content h2 { font-size: 1.6rem; padding-bottom: .45rem; border-bottom: 1px solid var(--pc-border); }
+    .post-content h3 { font-size: 1.3rem; }
+    .post-content h4 { font-size: 1.12rem; }
+
+        .post-content h2 > .heading-anchor, .post-content h3 > .heading-anchor {
+            margin-left: .5rem; color: var(--pc-muted); opacity: 0; text-decoration: none; font-weight: 400; transition: opacity .15s;
+        }
+
+        .post-content h2:hover > .heading-anchor, .post-content h3:hover > .heading-anchor { opacity: 1; }
+
+    .post-content p { margin: 0 0 1.15rem; }
+
+    .post-content a { color: var(--pc-link); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+        .post-content a:hover { color: var(--pc-accent); }
+
+    .post-content strong { color: var(--pc-strong); }
+    .post-content mark { background: rgba(255, 193, 7, .25); color: var(--pc-strong); padding: 0 .2em; border-radius: 3px; }
+
+    .post-content ul, .post-content ol { padding-left: 1.6rem; margin: 0 0 1.15rem; }
+    .post-content li { margin: .3rem 0; }
+        .post-content li::marker { color: var(--pc-accent); }
+    .post-content .contains-task-list { list-style: none; padding-left: .4rem; }
+    .post-content .task-list-item-checkbox { margin-right: .5rem; accent-color: var(--pc-accent); }
+
+    .post-content blockquote {
+        margin: 1.5rem 0;
+        padding: .9rem 1.2rem;
+        background: var(--pc-quote-bg);
+        border-left: 4px solid var(--pc-link);
+        border-radius: 0 8px 8px 0;
+        color: var(--pc-quote);
+    }
+        .post-content blockquote > :last-child { margin-bottom: 0; }
+
+    .post-content hr { border: 0; border-top: 1px dashed var(--pc-border); margin: 2.2rem 0; opacity: 1; }
+
+    .post-content img {
+        display: block;
+        max-width: 100%;
+        height: auto;
+        margin: 1.5rem auto;
+        border-radius: 10px;
+        border: 1px solid var(--pc-border);
+        box-shadow: 0 10px 30px var(--pc-img-shadow);
+        cursor: zoom-in;
+    }
+
+    /* Tables scroll horizontally on small screens instead of breaking the layout. */
+    .post-content table {
+        display: block;
+        width: max-content;
+        max-width: 100%;
+        overflow-x: auto;
+        border-collapse: collapse;
+        margin: 1.5rem 0;
+        font-size: .95rem;
+    }
+    .post-content th, .post-content td { border: 1px solid var(--pc-border); padding: .55rem .85rem; text-align: left; }
+    .post-content th { background: var(--pc-surface); color: var(--pc-heading); font-weight: 600; }
+    .post-content tr:nth-child(even) td { background: var(--pc-stripe); }
+
+    /* Inline code */
+    .post-content :not(pre) > code {
+        font-family: "Cascadia Code", "JetBrains Mono", Consolas, ui-monospace, "SFMono-Regular", Menlo, monospace;
+        font-size: .88em;
+        background: var(--pc-inline-bg);
+        color: var(--pc-inline-fg);
+        border: 1px solid var(--pc-inline-border);
+        padding: .1em .4em;
+        border-radius: 5px;
+    }
+
+    .post-content kbd {
+        font-family: Consolas, ui-monospace, monospace;
+        font-size: .85em;
+        background: var(--pc-kbd-bg);
+        color: var(--pc-strong);
+        border: 1px solid var(--pc-kbd-border);
+        border-bottom-width: 3px;
+        border-radius: 5px;
+        padding: .05em .45em;
+    }
+
+/* Code blocks: wrapped by blog-code.js into an editor-like frame. */
+.code-block {
+    margin: 1.6rem 0;
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--pc-code-bg, #1e1e1e);
+    border: 1px solid #2d2d30;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .4);
+}
+
+.code-block-header {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .45rem .75rem .45rem .9rem;
+    background: #2d2d30;
+    border-bottom: 1px solid #3e3e42;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    font-size: .8rem;
+    color: #cccccc;
+    user-select: none;
+}
+
+.code-block-dots { display: inline-flex; gap: 6px; }
+    .code-block-dots i { width: 11px; height: 11px; border-radius: 50%; display: block; }
+        .code-block-dots i:nth-child(1) { background: #ff5f57; }
+        .code-block-dots i:nth-child(2) { background: #febc2e; }
+        .code-block-dots i:nth-child(3) { background: #28c840; }
+
+.code-block-lang { font-weight: 600; letter-spacing: .02em; color: #9cdcfe; }
+
+.code-block-copy {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    background: transparent;
+    border: 1px solid #4b4b50;
+    color: #d4d4d4;
+    border-radius: 6px;
+    padding: .2rem .6rem;
+    font-size: .78rem;
+    cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+}
+    .code-block-copy:hover { background: #3e3e42; color: #fff; }
+    .code-block-copy.copied { border-color: #28c840; color: #28c840; }
+
+.code-block pre {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    overflow: auto;
+    max-height: 640px;
+}
+
+.code-block pre code.hljs, .code-block pre code {
+    display: block;
+    padding: 1rem 1.1rem;
+    background: transparent;
+    font-family: "Cascadia Code", "JetBrains Mono", Consolas, ui-monospace, "SFMono-Regular", Menlo, monospace;
+    font-size: .9rem;
+    line-height: 1.6;
+    tab-size: 4;
+    color: #d4d4d4;
+    white-space: pre;
+}
+
+/* Line numbers (added by blog-code.js as a separate gutter, so copying the code never includes them). */
+.code-block-body { display: flex; }
+.code-block-gutter {
+    flex: 0 0 auto;
+    padding: 1rem .6rem 1rem .9rem;
+    text-align: right;
+    color: #6e7681;
+    border-right: 1px solid #2d2d30;
+    font-family: "Cascadia Code", "JetBrains Mono", Consolas, ui-monospace, monospace;
+    font-size: .9rem;
+    line-height: 1.6;
+    user-select: none;
+    white-space: pre;
+}
+.code-block-body pre { flex: 1 1 auto; min-width: 0; }
+
+.code-block pre::-webkit-scrollbar { height: 10px; width: 10px; }
+.code-block pre::-webkit-scrollbar-thumb { background: #424242; border-radius: 6px; }
+.code-block pre::-webkit-scrollbar-track { background: transparent; }
+
+@media (max-width: 576px) {
+    .post-content { font-size: 1rem; }
+    .code-block pre code { font-size: .82rem; }
+    .code-block-gutter { display: none; }
+}
+
+/* Light theme (public blog only; the admin preview has no data-theme and stays dark). Code blocks keep the dark editor look. */
+html[data-theme="light"] .post-content {
+    --pc-text: #1f2a3c;
+    --pc-muted: #5b6880;
+    --pc-heading: #0f172a;
+    --pc-accent: #d97706;
+    --pc-link: #0b6bcb;
+    --pc-border: #dfe5ee;
+    --pc-surface: #f1f5f9;
+    --pc-strong: #0f172a;
+    --pc-quote: #334155;
+    --pc-quote-bg: #eef5fd;
+    --pc-inline-bg: #fff4dc;
+    --pc-inline-fg: #9a3412;
+    --pc-inline-border: #fcd9a0;
+    --pc-kbd-bg: #f8fafc;
+    --pc-kbd-border: #cbd5e1;
+    --pc-stripe: #f8fafc;
+    --pc-img-shadow: rgba(15, 23, 42, .12);
+}
+html[data-theme="light"] .post-content mark { background: #fde68a; }
+html[data-theme="light"] .code-block { box-shadow: 0 12px 28px rgba(15, 23, 42, .18); }

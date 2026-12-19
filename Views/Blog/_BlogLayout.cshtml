@@ -1,0 +1,141 @@
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@{
+    string siteName = (string?)ViewBag.AboutName ?? string.Empty;
+    string gaId = Configuration["Analytics:GoogleTagId"] ?? string.Empty;
+    string root = MyWebSite.Classes.SiteInfo.BaseUrl;
+}
+<!DOCTYPE html>
+<html lang="tr" data-theme="light">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" id="themeColor" />
+    <script>
+        // Apply the saved theme (default: light) before the page paints, so there is no flash.
+        (function () {
+            var t = null;
+            try { t = localStorage.getItem('blogTheme'); } catch (e) { }
+            if (t !== 'light' && t !== 'dark') t = 'light';
+            document.documentElement.setAttribute('data-theme', t);
+            document.getElementById('themeColor').content = t === 'light' ? '#ffffff' : '#0b1220';
+        })();
+    </script>
+    <link rel="icon" href="/favicon.ico" type="image/x-icon" sizes="32x32" />
+    <link rel="apple-touch-icon" type="image/png" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="alternate" type="application/rss+xml" title="Blog | @siteName" href="@root/Blog/rss.xml" />
+    @RenderSection("Head", required: true)
+    <meta name="csrf-token" content="@Antiforgery.GetAndStoreTokens(Context).RequestToken" />
+    @* Latin font is used on every page: start loading it with the CSS (font-display: swap keeps text visible). *@
+    <link rel="preload" href="/vendor/fonts/Inter-normal-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="~/vendor/bootstrap-5.3.3/bootstrap.min.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/vendor/bootstrap-icons/bootstrap-icons.min.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/blog.css" asp-append-version="true" />
+    @RenderSection("Styles", required: false)
+    <script src="~/js/csrf.js" asp-append-version="true"></script>
+    @if (!string.IsNullOrWhiteSpace(gaId))
+    {
+    <script>
+        // Google Analytics only after cookie consent (same choice as the home page).
+        window.dataLayer = window.dataLayer || []; function gtag() { dataLayer.push(arguments); }
+        window.loadAnalytics = function () {
+            if (window.gaLoaded) return; window.gaLoaded = true;
+            var s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=@gaId'; document.head.appendChild(s);
+            gtag('js', new Date()); gtag('config', '@gaId');
+        };
+        if (localStorage.getItem('cookieAccepted') === 'true') window.loadAnalytics();
+    </script>
+    }
+    else
+    {
+    <script>window.loadAnalytics = function () { };</script>
+    }
+</head>
+<body class="blog-body">
+    <a class="visually-hidden-focusable skip-link" href="#icerik">İçeriğe geç</a>
+    <header class="blog-header">
+        <nav class="container blog-nav" aria-label="Ana menü">
+            <a class="blog-brand" href="/Blog">
+                <span class="brand-mark" aria-hidden="true">&lt;/&gt;</span>
+                <span class="brand-text">@siteName<span class="brand-sub">/blog</span></span>
+            </a>
+            <div class="blog-nav-links">
+                <a href="/"><i class="bi bi-house-door"></i><span class="d-none d-sm-inline"> Ana Sayfa</span></a>
+                <a href="/Blog"><i class="bi bi-journal-code"></i><span class="d-none d-sm-inline"> Yazılar</span></a>
+                <a href="/Blog/rss.xml" title="RSS" aria-label="RSS akışı"><i class="bi bi-rss"></i></a>
+                <button type="button" class="theme-toggle" id="themeToggle" title="Tema değiştir" aria-label="Açık/koyu tema">
+                    <i class="bi bi-moon-stars" aria-hidden="true"></i><i class="bi bi-sun" aria-hidden="true"></i>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <main id="icerik">
+        @RenderBody()
+    </main>
+
+    <footer class="blog-footer">
+        <div class="container d-flex flex-wrap gap-3 justify-content-between align-items-center">
+            <div>© @DateTime.Now.Year @siteName</div>
+            <div class="footer-social">
+                @if (!string.IsNullOrEmpty((string?)ViewBag.GithubLink))
+                {
+                    <a href="@ViewBag.GithubLink" target="_blank" rel="noopener noreferrer" aria-label="GitHub"><i class="bi bi-github"></i></a>
+                }
+                @if (!string.IsNullOrEmpty((string?)ViewBag.LinkedinLink))
+                {
+                    <a href="@ViewBag.LinkedinLink" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn"><i class="bi bi-linkedin"></i></a>
+                }
+                @if (!string.IsNullOrEmpty((string?)ViewBag.InstagramLink))
+                {
+                    <a href="@ViewBag.InstagramLink" target="_blank" rel="noopener noreferrer" aria-label="Instagram"><i class="bi bi-instagram"></i></a>
+                }
+            </div>
+            <div class="footer-links">
+                <a href="/Cerez-Politikasi">Çerez Politikası</a> · <a href="/Gizlilik-Politikasi">Gizlilik Politikası</a>
+            </div>
+        </div>
+    </footer>
+
+    @if (!string.IsNullOrWhiteSpace(gaId))
+    {
+        <div class="cookie-bar" id="cookieBar" role="dialog" aria-live="polite" aria-label="Çerez tercihi" hidden>
+            <span>Ziyaret istatistikleri için çerez kullanmak istiyoruz. <a href="/Cerez-Politikasi">Çerez Politikası</a></span>
+            <span class="d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-warning fw-semibold" id="cookieAccept">Kabul Et</button>
+                <button type="button" class="btn btn-sm btn-theme-outline" id="cookieDeny">Reddet</button>
+            </span>
+        </div>
+        <script>
+            (function () {
+                var bar = document.getElementById('cookieBar');
+                if (!localStorage.getItem('cookieAccepted')) bar.hidden = false;
+                document.getElementById('cookieAccept').addEventListener('click', function () { localStorage.setItem('cookieAccepted', 'true'); window.loadAnalytics(); bar.remove(); });
+                document.getElementById('cookieDeny').addEventListener('click', function () { localStorage.setItem('cookieAccepted', 'denied'); bar.remove(); });
+            })();
+        </script>
+    }
+    <script>
+        (function () {
+            var html = document.documentElement, btn = document.getElementById('themeToggle');
+            function sync() {
+                var light = html.getAttribute('data-theme') === 'light';
+                btn.setAttribute('aria-pressed', light ? 'true' : 'false');
+                btn.title = light ? 'Koyu temaya geç' : 'Açık temaya geç';
+            }
+            btn.addEventListener('click', function () {
+                var next = html.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+                html.classList.add('theme-anim');
+                html.setAttribute('data-theme', next);
+                document.getElementById('themeColor').content = next === 'light' ? '#ffffff' : '#0b1220';
+                try { localStorage.setItem('blogTheme', next); } catch (e) { }
+                sync();
+                setTimeout(function () { html.classList.remove('theme-anim'); }, 300);
+            });
+            sync();
+        })();
+    </script>
+    @RenderSection("Scripts", required: false)
+</body>
+</html>

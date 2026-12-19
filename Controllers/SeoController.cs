@@ -12,7 +12,12 @@ namespace MyWebSite.Controllers
     public class SeoController : Controller
     {
         private readonly HomeDataService _data;
-        public SeoController(HomeDataService data) => _data = data;
+        private readonly BlogDataService _blog;
+        public SeoController(HomeDataService data, BlogDataService blog)
+        {
+            _data = data;
+            _blog = blog;
+        }
 
         // Last deploy time: policy pages only change with a release.
         private static readonly DateTime BuildDate = System.IO.File.GetLastWriteTimeUtc(typeof(SeoController).Assembly.Location);
@@ -36,16 +41,36 @@ namespace MyWebSite.Controllers
             // Home page changes whenever the admin edits content (SiteCache.Version = time of last change).
             DateTime homeChanged = new DateTime(SiteCache.Version, DateTimeKind.Utc);
             // changefreq/priority are left out: Google ignores both, only loc + lastmod matter.
-            (string Path, DateTime Changed)[] urls =
+            List<(string Path, DateTime Changed)> urls = new()
             {
                 ("/", homeChanged > BuildDate ? homeChanged : BuildDate),
                 ("/Cerez-Politikasi", BuildDate),
                 ("/Gizlilik-Politikasi", BuildDate)
-                // Blog is left out while it is under construction (noindex).
             };
-            StringBuilder sb = new("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
+            // Blog: list, posts, category and tag pages (tags with enough posts); only once there is a published post.
+            // Post cover images go in as image:image (Google Images).
+            List<MyWebSite.Models.BlogPostListItem> posts = await _blog.GetPublishedAsync();
+            if (posts.Count > 0)
+            {
+                urls.Add(("/Blog", posts.Max(p => p.UpdatedUtc)));
+                urls.AddRange(posts.Select(p => ($"/Blog/{p.Slug}", p.UpdatedUtc)));
+                urls.AddRange(posts.SelectMany(p => p.Tags.Select(t => (t.Slug, p.UpdatedUtc)))
+                    .GroupBy(x => x.Slug)
+                    .Where(g => g.Count() >= BlogDataService.TagIndexMinPosts)
+                    .Select(g => ($"/Blog/etiket/{g.Key}", g.Max(x => x.UpdatedUtc))));
+                urls.AddRange(posts.Where(p => p.CategorySlug != null)
+                    .GroupBy(p => p.CategorySlug!)
+                    .Select(g => ($"/Blog/kategori/{g.Key}", g.Max(x => x.UpdatedUtc))));
+            }
+            Dictionary<string, int> covers = posts.Where(p => p.CoverMediaId != null).ToDictionary(p => $"/Blog/{p.Slug}", p => p.CoverMediaId!.Value);
+            StringBuilder sb = new("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:image=\"http://www.google.com/schemas/sitemap-image/1.1\">\n");
             foreach (var u in urls)
-                sb.Append($"  <url>\n    <loc>{root}{u.Path}</loc>\n    <lastmod>{u.Changed:yyyy-MM-dd}</lastmod>\n  </url>\n");
+            {
+                sb.Append($"  <url>\n    <loc>{root}{u.Path}</loc>\n    <lastmod>{u.Changed:yyyy-MM-dd}</lastmod>\n");
+                if (covers.TryGetValue(u.Path, out int cover))
+                    sb.Append($"    <image:image><image:loc>{root}/img/blog/{cover}</image:loc></image:image>\n");
+                sb.Append("  </url>\n");
+            }
             sb.Append("</urlset>\n");
             return Content(sb.ToString(), "application/xml", Encoding.UTF8);
         }
@@ -81,6 +106,15 @@ namespace MyWebSite.Controllers
             sb.Append($"- [Ana sayfa]({root}/): Hakkımda, eğitim, sertifikalar, iş deneyimi, beceriler, projeler ve iletişim\n");
             sb.Append($"- [Gizlilik Politikası ve KVKK Aydınlatma Metni]({root}/Gizlilik-Politikasi)\n");
             sb.Append($"- [Çerez Politikası]({root}/Cerez-Politikasi)\n\n");
+            List<MyWebSite.Models.BlogPostListItem> posts = await _blog.GetPublishedAsync();
+            if (posts.Count > 0)
+            {
+                sb.Append("## Blog\n\n");
+                sb.Append($"- [Tüm yazılar]({root}/Blog): Yazılım, SQL, ERP ve otomasyon üzerine yazılar\n");
+                foreach (var p in posts.Take(30))
+                    sb.Append($"- [{p.Title.Replace("[", "(").Replace("]", ")")}]({root}/Blog/{p.Slug}): {System.Text.RegularExpressions.Regex.Replace(p.Summary, @"\s+", " ").Trim()}\n");
+                sb.Append('\n');
+            }
             sb.Append("## İletişim\n\n");
             // Every list item is a Markdown link (llmstxt.org); parsers skip plain lines.
             if (!string.IsNullOrWhiteSpace(about.AboutMail)) sb.Append($"- [E-posta](mailto:{about.AboutMail})\n");

@@ -1,0 +1,164 @@
+@model List<BlogPostListItem>
+@using MyWebSite.Classes
+@{
+    ViewData["Title"] = "Admin Blog Yazıları";
+    Layout = "~/Views/Shared/_adminLayout.cshtml";
+}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+<style>
+    .status-toggle { cursor: pointer; user-select: none; display: inline-flex; flex-direction: column; align-items: center; }
+    .toggle-wrapper { width: 46px; height: 24px; border-radius: 12px; background-color: #ccc; position: relative; transition: background-color .3s ease; }
+    .toggle-wrapper.active { background-color: #198754; }
+    .toggle-switch { width: 20px; height: 20px; border-radius: 50%; background: #fff; position: absolute; top: 2px; left: 2px; transition: left .3s ease; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+    .toggle-wrapper.active .toggle-switch { left: 24px; }
+    .blog-cover-thumb { width: 72px; height: 44px; object-fit: cover; border-radius: 6px; background: #e9ecef; }
+    .blog-tag { display: inline-block; background: #eef2ff; color: #3730a3; border-radius: 10px; padding: 1px 8px; font-size: 12px; margin: 1px; }
+</style>
+
+<br />
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <h4 class="card-title mb-0">Blog Yazıları</h4>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary btn-sm" href="/AdminBlog/Kategoriler"><i class="fa fa-folder-open"></i> Kategoriler</a>
+        <a class="btn btn-outline-secondary btn-sm" href="/AdminBlog/Yorumlar"><i class="fa fa-comments"></i> Yorumlar</a>
+        <a class="btn btn-outline-dark btn-sm" href="/Blog" target="_blank"><i class="fa fa-external-link-alt"></i> Bloğu Aç</a>
+        <a class="btn btn-primary btn-sm" href="/AdminBlog/Ekle"><i class="fa fa-plus"></i> Yeni Yazı</a>
+    </div>
+</div>
+<hr />
+<partial name="_StatusToast" />
+
+<div class="row mb-2">
+    <div class="col text-right">
+        <select id="exportOptions" class="form-control form-control-sm w-100 mb-2 d-md-inline-block">
+            <option value="">Dışa Aktar</option>
+            <option value="excel">📥 Excel</option>
+            <option value="pdf">📄 PDF</option>
+            <option value="print">🖨️ Yazdır</option>
+        </select>
+    </div>
+</div>
+
+<div class="table-responsive">
+    <table class="table table-hover table-striped table-bordered align-middle" id="yourTableId">
+        <thead class="table-light">
+            <tr>
+                <th>#</th>
+                <th class="no-export">Kapak</th>
+                <th>Başlık</th>
+                <th>Kategori</th>
+                <th>Etiketler</th>
+                <th>Yayın Tarihi</th>
+                <th class="text-center"><i class="fa fa-eye" title="Görüntülenme" aria-hidden="true"></i><span class="visually-hidden">Görüntülenme</span></th>
+                <th class="text-center"><i class="fa fa-heart" title="Beğeni" aria-hidden="true"></i><span class="visually-hidden">Beğeni</span></th>
+                <th class="text-center"><i class="fa fa-comment" title="Yorum (onay bekleyen)" aria-hidden="true"></i><span class="visually-hidden">Yorum (onay bekleyen)</span></th>
+                <th>Durum</th>
+                <th class="no-export text-center">İşlemler</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (BlogPostListItem p in Model)
+            {
+                <tr class="@(p.IsActive ? "" : "table-secondary text-muted")" data-id="@p.Id" data-category-inactive="@(p.CategoryIsActive ? "0" : "1")">
+                    <td>@p.Id</td>
+                    <td>
+                        @if (p.CoverMediaId is int cover)
+                        {
+                            <img src="/AdminBlog/Medya/@cover" class="blog-cover-thumb" alt="" loading="lazy" decoding="async" />
+                        }
+                        else
+                        {
+                            <div class="blog-cover-thumb d-flex align-items-center justify-content-center text-secondary"><i class="fa fa-code"></i></div>
+                        }
+                    </td>
+                    <td>
+                        <a href="/AdminBlog/Duzenle/@p.Id" class="fw-semibold text-decoration-none">@p.Title</a>
+                        <div class="small text-muted">/Blog/@p.Slug · @p.ReadingMinutes dk</div>
+                    </td>
+                    <td>
+                        @(p.CategoryName ?? "—")
+                        @if (!p.CategoryIsActive)
+                        {
+                            <div><span class="badge bg-secondary" title="Kategori pasif olduğu için bu yazı sitede görünmüyor">Kategori pasif</span></div>
+                        }
+                    </td>
+                    <td>@foreach (BlogTagItem t in p.Tags) { <span class="blog-tag">@t.Name</span> }</td>
+                    <td data-order="@(p.PublishedUtc?.Ticks ?? 0)">@(p.PublishedUtc is DateTime pub ? BlogDataService.ToLocal(pub).ToString("dd.MM.yyyy HH:mm") : "Taslak")</td>
+                    <td class="text-center">@p.ViewCount</td>
+                    <td class="text-center">@p.LikeCount</td>
+                    <td class="text-center">
+                        @p.CommentCount
+                        @if (p.PendingCommentCount > 0)
+                        {
+                            <a href="/AdminBlog/Yorumlar" class="badge bg-warning text-dark text-decoration-none" title="Onay bekleyen">@p.PendingCommentCount</a>
+                        }
+                    </td>
+                    <td class="text-center align-middle">
+                        <div class="status-toggle" data-id="@p.Id">
+                            <div class="toggle-wrapper @(p.IsActive ? "active" : "")"><div class="toggle-switch"></div></div>
+                            <div class="status-label mt-1 small fw-semibold"><span>@(p.IsActive ? "Yayında" : "Pasif")</span></div>
+                        </div>
+                    </td>
+                    <td class="text-center text-nowrap">
+                        <a class="btn btn-outline-info btn-sm" href="/AdminBlog/Duzenle/@p.Id" title="Düzenle"><i class="fa fa-pencil-alt"></i></a>
+                        <a class="btn btn-outline-secondary btn-sm view-link @(p.IsVisible ? "" : "disabled")" href="/Blog/@p.Slug" target="_blank" title="Sitede gör"><i class="fa fa-eye"></i></a>
+                        <button type="button" class="btn btn-outline-danger btn-sm" title="Sil" data-delete="@p.Id" data-title="@p.Title"><i class="fa fa-trash"></i></button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+<br />
+
+<script>
+    window.dtOptions = { order: [[5, 'desc']] };
+
+    document.addEventListener("click", async function (e) {
+        const del = e.target.closest("[data-delete]");
+        if (del) {
+            const result = await Swal.fire({
+                title: 'Emin misiniz?',
+                html: 'Bu yazı; resimleri, dosyaları, beğenileri ve yorumlarıyla birlikte <b>kalıcı olarak</b> silinecek.<br><small>' + $('<div>').text(del.dataset.title).html() + '</small>',
+                icon: 'warning', showCancelButton: true, confirmButtonColor: '#d33', cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Evet, sil!', cancelButtonText: 'Vazgeç'
+            });
+            if (!result.isConfirmed) return;
+            const res = await fetch('/AdminBlog/Sil/' + del.dataset.delete, { method: 'POST' }).then(r => r.json()).catch(() => ({ success: false }));
+            sessionStorage.setItem("swalType", res.success ? "success" : "error");
+            sessionStorage.setItem("swalMessage", res.success ? "Yazı silindi." : "Silme işlemi başarısız oldu.");
+            location.reload();
+            return;
+        }
+
+        const toggle = e.target.closest(".status-toggle");
+        if (!toggle) return;
+        const wrapper = toggle.querySelector(".toggle-wrapper");
+        const label = toggle.querySelector(".status-label span");
+        const row = toggle.closest("tr");
+        const isActive = wrapper.classList.toggle("active");
+        label.textContent = isActive ? "Yayında" : "Pasif";
+        const ok = await fetch('/AdminBlog/DurumGuncelle', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: parseInt(toggle.dataset.id), status: isActive })
+        }).then(r => r.json()).then(r => r.success).catch(() => false);
+        if (!ok) {
+            wrapper.classList.toggle("active", !isActive);
+            label.textContent = !isActive ? "Yayında" : "Pasif";
+            Swal.fire({ icon: 'error', title: 'Hata!', text: 'Durum güncellenemedi.' });
+            return;
+        }
+        row.classList.toggle("table-secondary", !isActive);
+        row.classList.toggle("text-muted", !isActive);
+        row.querySelector(".view-link")?.classList.toggle("disabled", !isActive || row.dataset.categoryInactive === "1");
+        Swal.fire({ icon: 'success', title: isActive ? 'Yayına alındı' : 'Pasife alındı', timer: 1000, showConfirmButton: false });
+    });
+
+    document.addEventListener("DOMContentLoaded", function () {
+        const type = sessionStorage.getItem("swalType"), message = sessionStorage.getItem("swalMessage");
+        if (type && message) {
+            Swal.fire({ icon: type, title: type === "success" ? "Başarılı!" : "Hata!", text: message, timer: 2000, showConfirmButton: false });
+            sessionStorage.removeItem("swalType"); sessionStorage.removeItem("swalMessage");
+        }
+    });
+</script>

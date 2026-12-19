@@ -93,9 +93,17 @@
                                     <div class="sb-nav-link-icon"><i class="fas fa-envelope-open-text"></i></div>
                                     İletişim
                                 </a>
-                                <a class="nav-link" href="~/Blog">
+                                <a class="nav-link" href="/AdminBlog/Liste">
                                     <div class="sb-nav-link-icon"><i class="fas fa-blog"></i></div>
-                                    Bloglar
+                                    Blog Yazıları
+                                </a>
+                                <a class="nav-link" href="/AdminBlog/Kategoriler">
+                                    <div class="sb-nav-link-icon"><i class="fas fa-folder-open"></i></div>
+                                    Blog Kategorileri
+                                </a>
+                                <a class="nav-link" href="/AdminBlog/Yorumlar">
+                                    <div class="sb-nav-link-icon"><i class="fas fa-comments"></i></div>
+                                    Blog Yorumları
                                 </a>
 
                             </nav>
@@ -189,6 +197,13 @@
             if (!$('#yourTableId').length) return;
             const titleText = $('h4.card-title').text().trim();
             const table = $('#yourTableId').DataTable();
+            // Excel/PDF are plain text: strip the HTML (as DataTables does by default) and collapse
+            // multi-line cells into single spaces. Print keeps DataTables' own HTML handling.
+            const toText = d => typeof d === 'string'
+                ? $.fn.dataTable.Buttons.stripData(d, { stripHtml: true, stripNewlines: true, trim: true, decodeEntities: true }).replace(/\s+/g, ' ').trim()
+                : d;
+            const exportOptions = { columns: ':not(.no-export)', format: { header: toText, body: toText } };
+            const printOptions = { columns: ':not(.no-export)' };
             new $.fn.dataTable.Buttons(table, {
                 buttons: [
                     {
@@ -197,9 +212,7 @@
                         text: 'Excel',
                         filename: titleText.replace(/\s+/g, '_') + '_rapor',
                         title: titleText,
-                        exportOptions: {
-                            columns: ':not(.no-export)'
-                        }
+                        exportOptions: exportOptions
 
                     },
                     {
@@ -210,18 +223,14 @@
                         pageSize: 'A4',
                         filename: titleText.replace(/\s+/g, '_') + '_rapor',
                         title: titleText,
-                        exportOptions: {
-                            columns: ':not(.no-export)'
-                        }
+                        exportOptions: exportOptions
                     },
                     {
                         extend: 'print',
                         className: 'buttons-print',
                         text: 'Yazdır',
                         title: titleText,
-                        exportOptions: {
-                            columns: ':not(.no-export)'
-                        }
+                        exportOptions: printOptions
                     }
                 ]
             });

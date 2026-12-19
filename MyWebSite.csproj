@@ -13,7 +13,9 @@
     <PackageReference Include="AspNetCoreRateLimit" Version="5.0.0" />
     <PackageReference Include="FluentValidation.AspNetCore" Version="11.3.0" />
     <PackageReference Include="Ghostscript.NET" Version="1.3.0" />
+    <PackageReference Include="HtmlSanitizer" Version="11.0.90" />
     <PackageReference Include="libphonenumber-csharp" Version="9.0.44" />
+    <PackageReference Include="Markdig" Version="1.6.0" />
     <PackageReference Include="SkiaSharp" Version="2.88.9" />
     <PackageReference Include="System.Data.SqlClient" Version="4.8.6" />
   </ItemGroup>

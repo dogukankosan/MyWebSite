@@ -25,6 +25,14 @@ namespace MyWebSite.Controllers
         [HttpGet("cert/{id:int}")]
         public Task<IActionResult> Certificate(int id) => Serve("cert", id);
 
+        // Blog images (only those of published posts). Media rows never change, so the id alone is a stable URL.
+        [HttpGet("blog/{id:int}")]
+        public Task<IActionResult> Blog(int id) => Serve("blog", id);
+
+        // Smaller copy for list cards.
+        [HttpGet("blog/{id:int}/thumb")]
+        public Task<IActionResult> BlogThumb(int id) => Serve("blog-thumb", id);
+
         private async Task<IActionResult> Serve(string kind, int id)
         {
             bool acceptsWebp = Request.Headers.Accept.ToString().Contains("image/webp", StringComparison.OrdinalIgnoreCase);

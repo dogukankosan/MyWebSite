@@ -1,0 +1,265 @@
+@model BlogPostEditViewModel
+@using MyWebSite.Classes
+@using R = MyWebSite.Business.BlogRules
+@{
+    bool isNew = Model.Form.Id == 0;
+    ViewData["Title"] = isNew ? "Yeni Blog Yazısı" : "Blog Yazısını Düzenle";
+    Layout = "~/Views/Shared/_adminLayout.cshtml";
+    BlogPostForm f = Model.Form;
+    List<BlogMediaItem> images = Model.Media.Where(m => m.IsImage).ToList();
+    List<BlogMediaItem> files = Model.Media.Where(m => !m.IsImage).ToList();
+    bool categoryInactive = f.CategoryId is int cid && Model.Categories.Any(c => c.Id == cid && !c.IsActive);
+}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+<link rel="stylesheet" href="~/vendor/highlight/vs2015.min.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/blog-content.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/admin-blog-editor.css" asp-append-version="true" />
+
+<div class="blog-editor-page" id="blogEditor"
+     data-id="@f.Id"
+     data-cover="@(f.CoverMediaId?.ToString() ?? "")"
+     data-max-bytes="@MyWebSite.Classes.BlogUpload.MaxBytes">
+
+    <div class="editor-topbar">
+        <a href="/AdminBlog/Liste" class="btn btn-link text-decoration-none px-0"><i class="fa fa-arrow-left"></i> Yazılar</a>
+        <h4 class="mb-0 me-auto">@ViewData["Title"]</h4>
+        @if (!isNew)
+        {
+            <span class="text-muted small d-none d-md-inline"><i class="fa fa-eye"></i> @Model.ViewCount &nbsp; <i class="fa fa-heart"></i> @Model.LikeCount</span>
+            <a class="btn btn-outline-secondary btn-sm @(f.IsActive && !categoryInactive ? "" : "disabled")" id="viewOnSite" href="/Blog/@f.Slug" target="_blank"><i class="fa fa-external-link-alt"></i> Sitede Gör</a>
+        }
+        <span class="save-state small text-muted" id="saveState"></span>
+        <button type="button" class="btn btn-primary" id="btnSave" title="Ctrl+S"><i class="fa fa-save"></i> Kaydet</button>
+    </div>
+    <partial name="_StatusToast" />
+
+    <div class="row g-3">
+        <div class="col-xl-9">
+            <div class="mb-3">
+                <input type="text" class="form-control form-control-lg title-input" id="Title" name="Title" value="@f.Title" placeholder="Yazı başlığı" autocomplete="off"
+                       data-rules required minlength="@R.TitleMin" maxlength="@R.TitleMax" data-msg-required="@R.TitleRequired" data-msg-length="@R.TitleLength" />
+                <div class="invalid-feedback" data-error-for="Title"></div>
+            </div>
+            <div class="row g-2 mb-3">
+                <div class="col-md-5">
+                    <label class="form-label small text-muted mb-1" for="Slug">Adres (URL)</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text">/Blog/</span>
+                        <input type="text" class="form-control font-monospace" id="Slug" name="Slug" value="@f.Slug" placeholder="otomatik" autocomplete="off"
+                               data-rules maxlength="@R.SlugMax" data-msg-length="@R.SlugLength" />
+                        <button class="btn btn-outline-secondary" type="button" id="btnSlug" title="Başlıktan üret"><i class="fa fa-sync-alt"></i></button>
+                    </div>
+                    <div class="invalid-feedback d-block" data-error-for="Slug"></div>
+                    <div class="form-text">Boş bırakırsan başlıktan üretilir. Yayındaki bir yazının adresini değiştirme (eski link kırılır).</div>
+                </div>
+                <div class="col-md-7">
+                    <label class="form-label small text-muted mb-1" for="Summary">Özet <span class="text-muted">(arama sonuçlarında ve kartlarda görünür)</span></label>
+                    <textarea class="form-control form-control-sm" id="Summary" name="Summary" rows="2" placeholder="Yazının 1-2 cümlelik özeti"
+                              data-rules required minlength="@R.SummaryMin" maxlength="@R.SummaryMax" data-msg-required="@R.SummaryRequired" data-msg-length="@R.SummaryLength">@f.Summary</textarea>
+                    <div class="d-flex justify-content-between">
+                        <div class="invalid-feedback d-block" data-error-for="Summary"></div>
+                        <small class="text-muted ms-auto" id="summaryCount">0/@R.SummaryMax</small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="editor-card">
+                <div class="editor-toolbar" role="toolbar" aria-label="Biçimlendirme">
+                    <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-tool" data-cmd="h2" title="Başlık 2">H2</button>
+                        <button type="button" class="btn btn-tool" data-cmd="h3" title="Başlık 3">H3</button>
+                    </div>
+                    <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-tool" data-cmd="bold" title="Kalın (Ctrl+B)"><i class="fa fa-bold"></i></button>
+                        <button type="button" class="btn btn-tool" data-cmd="italic" title="İtalik (Ctrl+I)"><i class="fa fa-italic"></i></button>
+                        <button type="button" class="btn btn-tool" data-cmd="strike" title="Üstü çizili"><i class="fa fa-strikethrough"></i></button>
+                        <button type="button" class="btn btn-tool" data-cmd="mark" title="Vurgula (==metin==)"><i class="fa fa-highlighter"></i></button>
+                    </div>
+                    <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-tool" data-cmd="code" title="Satır içi kod"><i class="fa fa-terminal"></i></button>
+                        <div class="btn-group btn-group-sm">
+                            <button type="button" class="btn btn-tool btn-code dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" title="Kod bloğu ekle"><i class="fa fa-code"></i> Kod Bloğu</button>
+                            <ul class="dropdown-menu code-lang-menu">
+                                @foreach ((string Key, string Name) lang in new[] {
+                                    ("csharp","C#"), ("sql","SQL"), ("powershell","PowerShell"), ("javascript","JavaScript"), ("typescript","TypeScript"),
+                                    ("json","JSON"), ("xml","XML / HTML"), ("css","CSS"), ("bash","Bash"), ("dos","CMD / Batch"), ("python","Python"),
+                                    ("yaml","YAML"), ("vbnet","VB.NET"), ("ini","INI / Config"), ("diff","Diff"), ("plaintext","Düz metin") })
+                                {
+                                    <li><button type="button" class="dropdown-item" data-cmd="codeblock" data-lang="@lang.Key">@lang.Name</button></li>
+                                }
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-tool" data-cmd="link" title="Bağlantı (Ctrl+K)"><i class="fa fa-link"></i></button>
+                        <button type="button" class="btn btn-tool" data-cmd="quote" title="Alıntı / not"><i class="fa fa-quote-right"></i></button>
+                        <button type="button" class="btn btn-tool" data-cmd="ul" title="Madde listesi"><i class="fa fa-list-ul"></i></button>
+                        <button type="button" class="btn btn-tool" data-cmd="ol" title="Numaralı liste"><i class="fa fa-list-ol"></i></button>
+                        <button type="button" class="btn btn-tool" data-cmd="task" title="Yapılacaklar listesi"><i class="fa fa-tasks"></i></button>
+                        <button type="button" class="btn btn-tool" data-cmd="table" title="Tablo"><i class="fa fa-table"></i></button>
+                        <button type="button" class="btn btn-tool" data-cmd="hr" title="Ayırıcı çizgi"><i class="fa fa-minus"></i></button>
+                    </div>
+                    <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-tool" data-cmd="image" title="Resim yükle ve ekle (sürükle-bırak / Ctrl+V da olur)"><i class="fa fa-image"></i></button>
+                        <button type="button" class="btn btn-tool" data-cmd="file" title="Dosya yükle ve ekle"><i class="fa fa-paperclip"></i></button>
+                    </div>
+                    <div class="ms-auto btn-group btn-group-sm view-switch" role="group" aria-label="Görünüm">
+                        <button type="button" class="btn btn-tool" data-view="write">Yaz</button>
+                        <button type="button" class="btn btn-tool active" data-view="split">Bölünmüş</button>
+                        <button type="button" class="btn btn-tool" data-view="preview">Önizleme</button>
+                        <button type="button" class="btn btn-tool" data-cmd="fullscreen" title="Tam ekran"><i class="fa fa-expand"></i></button>
+                    </div>
+                </div>
+                <div class="editor-panes view-split" id="editorPanes">
+                    <div class="editor-pane-write">
+                        <textarea id="ContentMarkdown" name="ContentMarkdown" spellcheck="false"
+                                  data-rules required maxlength="@R.ContentMax" data-msg-required="@R.ContentRequired" data-msg-length="@R.ContentLength" placeholder="Markdown ile yaz... Kod için araç çubuğundaki 'Kod Bloğu'nu kullan, resmi buraya sürükle ya da yapıştır.">@f.ContentMarkdown</textarea>
+                        <div class="drop-hint">Bırak, yükleyip yazıya ekleyeyim</div>
+                    </div>
+                    <div class="editor-pane-preview">
+                        <article class="post-content" id="preview"></article>
+                    </div>
+                </div>
+                <div class="editor-statusbar">
+                    <span id="statWords">0 kelime</span>
+                    <span id="statMinutes">~1 dk okuma</span>
+                    <span class="ms-auto d-none d-md-inline">Ctrl+S kaydet · Ctrl+B kalın · Ctrl+I italik · Ctrl+K link · Tab girinti</span>
+                </div>
+                <div class="invalid-feedback d-block px-2 pb-2" data-error-for="ContentMarkdown"></div>
+            </div>
+        </div>
+
+        <div class="col-xl-3">
+            <div class="side-card">
+                <h6><i class="fa fa-globe"></i> Yayın</h6>
+                @* Own switch: the admin theme's Bootstrap 4 CSS breaks Bootstrap 5's .form-switch. *@
+                <label class="publish-switch" for="IsActive">
+                    <input type="checkbox" role="switch" id="IsActive" @(f.IsActive ? "checked" : "") />
+                    <span class="ps-track" aria-hidden="true"><span class="ps-thumb"></span></span>
+                    <span class="ps-text"><span class="ps-on">Sitede yayında</span><span class="ps-off">Pasif (taslak)</span></span>
+                </label>
+                <small class="text-muted d-block mt-1">
+                    @(Model.PublishedUtc is DateTime pub ? "İlk yayın: " + BlogDataService.ToLocal(pub).ToString("dd.MM.yyyy HH:mm") : "Henüz yayınlanmadı (taslak).")
+                </small>
+            </div>
+
+            <div class="side-card">
+                <h6 class="d-flex align-items-center"><i class="fa fa-folder-open me-1"></i> Kategori <a href="/AdminBlog/Kategoriler" target="_blank" class="ms-auto small fw-normal">Yönet</a></h6>
+                <select class="form-select form-select-sm" id="CategoryId" name="CategoryId">
+                    <option value="">— Kategorisiz —</option>
+                    @foreach (BlogCategoryItem cat in Model.Categories)
+                    {
+                        <option value="@cat.Id" selected="@(f.CategoryId == cat.Id)" data-inactive="@(cat.IsActive ? null : "1")">@cat.Name@(cat.IsActive ? "" : " (pasif)")</option>
+                    }
+                </select>
+                <div class="invalid-feedback d-block" data-error-for="CategoryId"></div>
+                <small class="text-warning d-none mt-1" id="categoryInactiveNote"><i class="fa fa-exclamation-triangle"></i> Bu kategori pasif: yazı, yayında olsa bile sitede görünmez.</small>
+                @if (Model.Categories.Count == 0)
+                {
+                    <small class="text-muted d-block mt-1">Henüz kategori yok. <a href="/AdminBlog/Kategoriler" target="_blank">Kategori ekle</a>, sonra bu sayfayı yenile.</small>
+                }
+            </div>
+
+            <div class="side-card">
+                <h6><i class="fa fa-tags"></i> Etiketler</h6>
+                <input type="text" class="form-control form-control-sm" id="Tags" name="Tags" value="@f.Tags" list="tagSuggestions" placeholder="C#, SQL, ETA, PowerShell" autocomplete="off"
+                       data-rules maxlength="@R.TagsFieldMax" data-msg-length="@R.TagsLength"
+                       data-max-items="@R.TagCountMax" data-msg-items="@R.TagCount" data-item-max="@R.TagMax" data-msg-item-length="@R.TagLength" />
+                <datalist id="tagSuggestions">
+                    @foreach (string t in Model.AllTags)
+                    {
+                        <option value="@t"></option>
+                    }
+                </datalist>
+                <div class="tag-chips mt-2" id="tagChips"></div>
+                @if (Model.AllTags.Count > 0)
+                {
+                    <div class="small text-muted mt-2">Mevcut:
+                        @foreach (string t in Model.AllTags)
+                        {
+                            <button type="button" class="btn btn-link btn-sm p-0 me-1 add-tag" data-tag="@t">@t</button>
+                        }
+                    </div>
+                }
+                <div class="invalid-feedback d-block" data-error-for="Tags"></div>
+                <small class="text-muted">Virgülle ayır; en fazla @R.TagCountMax etiket, her biri en fazla @R.TagMax karakter.</small>
+            </div>
+
+            <div class="side-card">
+                <h6><i class="fa fa-image"></i> Kapak Resmi</h6>
+                <div class="cover-box" id="coverBox">
+                    <img id="coverImg" alt="Kapak" class="@(f.CoverMediaId == null ? "d-none" : "")" src="@(f.CoverMediaId is int c ? $"/AdminBlog/Medya/{c}" : "")" />
+                    <div id="coverEmpty" class="cover-empty @(f.CoverMediaId == null ? "" : "d-none")"><i class="fa fa-cloud-upload-alt fa-2x"></i><span>Kapak seç (16:9 önerilir)</span></div>
+                </div>
+                <div class="d-flex gap-2 mt-2">
+                    <button type="button" class="btn btn-outline-primary btn-sm flex-fill" id="btnCover"><i class="fa fa-upload"></i> Yükle</button>
+                    <button type="button" class="btn btn-outline-danger btn-sm" id="btnCoverRemove" title="Kapağı kaldır"><i class="fa fa-times"></i></button>
+                </div>
+                <small class="text-muted d-block mt-1">Sosyal medya paylaşımlarında da bu görünür.</small>
+            </div>
+
+            <div class="side-card">
+                <h6 class="d-flex align-items-center"><i class="fa fa-paperclip me-1"></i> Ekler <button type="button" class="btn btn-outline-primary btn-sm ms-auto" data-cmd="file"><i class="fa fa-plus"></i></button></h6>
+                <ul class="media-list" id="fileList">
+                    @foreach (BlogMediaItem m in files)
+                    {
+                        <li data-media-id="@m.Id" data-kind="file" data-name="@m.FileName">
+                            <i class="fa fa-file-alt text-secondary"></i>
+                            <a href="/AdminBlog/Dosya/@m.Id" class="media-name" title="@m.FileName">@m.FileName</a>
+                            <small class="text-muted">@((m.SizeBytes / 1024.0).ToString("0.#")) KB · @m.DownloadCount ↓</small>
+                            <span class="media-actions">
+                                <button type="button" class="btn btn-link btn-sm p-0" data-insert title="Yazıya link ekle"><i class="fa fa-level-down-alt"></i></button>
+                                <button type="button" class="btn btn-link btn-sm p-0 text-danger" data-remove title="Sil"><i class="fa fa-trash"></i></button>
+                            </span>
+                        </li>
+                    }
+                </ul>
+                <small class="text-muted">Yazının altında "Ekler" bölümünde listelenir. En fazla 10 MB.</small>
+            </div>
+
+            <div class="side-card">
+                <h6 class="d-flex align-items-center"><i class="fa fa-images me-1"></i> Resimler <button type="button" class="btn btn-outline-primary btn-sm ms-auto" data-cmd="image"><i class="fa fa-plus"></i></button></h6>
+                <div class="image-grid" id="imageList">
+                    @foreach (BlogMediaItem m in images)
+                    {
+                        <div class="image-item" data-media-id="@m.Id" data-kind="image" data-name="@m.FileName">
+                            <img src="/AdminBlog/Medya/@m.Id" alt="" loading="lazy" />
+                            <div class="image-actions">
+                                <button type="button" class="btn btn-sm" data-insert title="Yazıya ekle"><i class="fa fa-level-down-alt"></i></button>
+                                <button type="button" class="btn btn-sm" data-set-cover title="Kapak yap"><i class="fa fa-star"></i></button>
+                                <button type="button" class="btn btn-sm text-danger" data-remove title="Sil"><i class="fa fa-trash"></i></button>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <details class="side-card cheatsheet">
+                <summary><i class="fa fa-question-circle"></i> Markdown kısa rehber</summary>
+                <pre>## Başlık
+**kalın**  *italik*  ~~çizili~~  ==vurgu==
+`satır içi kod`
+```csharp
+var x = 1;
+```
+> Not / uyarı
+- madde   1. numaralı   - [ ] görev
+[link](https://...)
+| Kolon | Kolon |
+|-------|-------|
+| a     | b     |</pre>
+            </details>
+        </div>
+    </div>
+
+    <input type="file" id="fileInputImage" accept="image/jpeg,image/png,image/gif,image/webp" multiple hidden />
+    <input type="file" id="fileInputFile" multiple hidden />
+    <input type="file" id="fileInputCover" accept="image/jpeg,image/png,image/gif,image/webp" hidden />
+</div>
+
+<script src="~/vendor/highlight/highlight.min.js" asp-append-version="true"></script>
+<script src="~/vendor/highlight/languages/powershell.min.js" asp-append-version="true"></script>
+<script src="~/vendor/highlight/languages/dos.min.js" asp-append-version="true"></script>
+<script src="~/js/blog-code.js" asp-append-version="true"></script>
+<script src="~/js/form-rules.js" asp-append-version="true"></script>
+<script src="~/js/admin-blog-editor.js" asp-append-version="true"></script>

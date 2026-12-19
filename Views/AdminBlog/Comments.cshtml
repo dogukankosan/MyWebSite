@@ -1,0 +1,124 @@
+@model List<BlogCommentItem>
+@using MyWebSite.Classes
+@{
+    ViewData["Title"] = "Admin Blog Yorumları";
+    Layout = "~/Views/Shared/_adminLayout.cshtml";
+    int pending = Model.Count(c => !c.IsApproved);
+}
+<style>
+    .comment-body { white-space: pre-wrap; max-width: 420px; max-height: 9em; overflow: auto; }
+    .ua { max-width: 220px; font-size: 11px; color: #6c757d; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>
+
+<br />
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <h4 class="card-title mb-0">Blog Yorumları</h4>
+    <div class="d-flex gap-2 align-items-center">
+        <span class="badge bg-warning text-dark @(pending > 0 ? "" : "d-none")" id="pendingBadge"><span id="pendingCount">@pending</span> onay bekliyor</span>
+        <a class="btn btn-outline-secondary btn-sm" href="/AdminBlog/Liste"><i class="fa fa-arrow-left"></i> Yazılar</a>
+    </div>
+</div>
+<hr />
+<partial name="_StatusToast" />
+
+<div class="row mb-2">
+    <div class="col text-right">
+        <select id="exportOptions" class="form-control form-control-sm w-100 mb-2 d-md-inline-block">
+            <option value="">Dışa Aktar</option>
+            <option value="excel">📥 Excel</option>
+            <option value="pdf">📄 PDF</option>
+            <option value="print">🖨️ Yazdır</option>
+        </select>
+    </div>
+</div>
+
+<div class="table-responsive">
+    <table class="table table-hover table-striped table-bordered align-middle" id="yourTableId">
+        <thead class="table-light">
+            <tr>
+                <th>#</th>
+                <th>Durum</th>
+                <th>Yazı</th>
+                <th>İsim</th>
+                <th>Yorum</th>
+                <th>Tarih</th>
+                <th>IP / Konum</th>
+                <th class="no-export text-center">İşlemler</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (BlogCommentItem c in Model)
+            {
+                DateTime local = BlogDataService.ToLocal(c.CreatedUtc);
+                <tr data-id="@c.Id">
+                    <td>@c.Id</td>
+                    <td data-order="@(c.IsApproved ? 1 : 0)">
+                        <span class="badge @(c.IsApproved ? "bg-success" : "bg-warning text-dark") state-badge">@(c.IsApproved ? "Yayında" : "Onay bekliyor")</span>
+                    </td>
+                    <td><a href="/Blog/@c.PostSlug#yorumlar" target="_blank">@c.PostTitle</a></td>
+                    <td>@c.Name</td>
+                    <td><div class="comment-body">@c.Body</div></td>
+                    <td data-order="@local.Ticks">@local.ToString("dd.MM.yyyy HH:mm")</td>
+                    <td>@c.IPAdress<br /><small>@c.UserGeo</small><div class="ua" title="@c.UserInfo">@c.UserInfo</div></td>
+                    <td class="text-center text-nowrap">
+                        <button type="button" class="btn btn-sm @(c.IsApproved ? "btn-outline-warning" : "btn-success") btn-approve" data-approved="@(c.IsApproved ? "1" : "0")" title="@(c.IsApproved ? "Yayından kaldır" : "Onayla")">
+                            <i class="fa @(c.IsApproved ? "fa-eye-slash" : "fa-check")"></i>
+                        </button>
+                        <button type="button" class="btn btn-outline-danger btn-sm btn-delete" title="Sil"><i class="fa fa-trash"></i></button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+<br />
+
+<script>
+    window.dtOptions = { order: [[1, 'asc'], [5, 'desc']] };
+
+    // Header badge: count rows still waiting for approval (DataTables keeps every row, also on other pages).
+    function updatePendingBadge() {
+        const rows = $('#yourTableId').DataTable().rows().nodes().toArray();
+        const n = rows.filter(r => r.querySelector('.btn-approve')?.dataset.approved === "0").length;
+        document.getElementById('pendingCount').textContent = n;
+        document.getElementById('pendingBadge').classList.toggle('d-none', n === 0);
+    }
+
+    document.addEventListener("click", async function (e) {
+        const row = e.target.closest("tr[data-id]");
+        if (!row) return;
+        const id = parseInt(row.dataset.id);
+
+        const approve = e.target.closest(".btn-approve");
+        if (approve) {
+            const newState = approve.dataset.approved !== "1";
+            const ok = await fetch('/AdminBlog/YorumOnay', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: id, status: newState })
+            }).then(r => r.json()).then(r => r.success).catch(() => false);
+            if (!ok) { Swal.fire({ icon: 'error', title: 'Hata!', text: 'Güncellenemedi.' }); return; }
+            approve.dataset.approved = newState ? "1" : "0";
+            approve.className = "btn btn-sm btn-approve " + (newState ? "btn-outline-warning" : "btn-success");
+            approve.title = newState ? "Yayından kaldır" : "Onayla";
+            approve.innerHTML = '<i class="fa ' + (newState ? 'fa-eye-slash' : 'fa-check') + '"></i>';
+            const badge = row.querySelector(".state-badge");
+            badge.className = "badge state-badge " + (newState ? "bg-success" : "bg-warning text-dark");
+            badge.textContent = newState ? "Yayında" : "Onay bekliyor";
+            updatePendingBadge();
+            Swal.fire({ icon: 'success', title: newState ? 'Yorum yayında' : 'Yayından kaldırıldı', timer: 1000, showConfirmButton: false });
+            return;
+        }
+
+        if (e.target.closest(".btn-delete")) {
+            const r = await Swal.fire({
+                title: 'Emin misiniz?', text: 'Yorum kalıcı olarak silinecek.', icon: 'warning',
+                showCancelButton: true, confirmButtonColor: '#d33', confirmButtonText: 'Evet, sil!', cancelButtonText: 'Vazgeç'
+            });
+            if (!r.isConfirmed) return;
+            const ok = await fetch('/AdminBlog/YorumSil/' + id, { method: 'POST' }).then(r => r.json()).then(r => r.success).catch(() => false);
+            if (!ok) { Swal.fire({ icon: 'error', title: 'Hata!', text: 'Silinemedi.' }); return; }
+            $('#yourTableId').DataTable().row(row).remove().draw(false);
+            updatePendingBadge();
+        }
+    });
+</script>

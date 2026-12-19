@@ -1499,3 +1499,473 @@ IF EXISTS (SELECT 1 FROM sys.columns c JOIN sys.types t ON t.user_type_id = c.us
            WHERE c.object_id = OBJECT_ID(N'dbo.Contact') AND c.name = N'ContactName' AND t.name = N'varchar')
     ALTER TABLE dbo.Contact ALTER COLUMN ContactName nvarchar(75) COLLATE Turkish_CI_AS NOT NULL;
 GO
+
+-- =====================================================================
+-- 2026-12-19_Blog: blog tables and procedures (idempotent)
+-- =====================================================================
+/* Blog: posts (Markdown + pre-rendered HTML), tags, media (images/files in DB), likes, moderated comments.
+   Idempotent: safe to run more than once. */
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+GO
+
+-- ---------------------------------------------------------------------
+-- Tables
+-- ---------------------------------------------------------------------
+IF OBJECT_ID(N'dbo.BlogPost', N'U') IS NULL
+CREATE TABLE dbo.BlogPost (
+    Id              int IDENTITY(1,1) NOT NULL CONSTRAINT PK_BlogPost PRIMARY KEY,
+    Title           nvarchar(150)  NOT NULL,
+    Slug            varchar(120)   NOT NULL CONSTRAINT UQ_BlogPost_Slug UNIQUE,
+    Summary         nvarchar(300)  NOT NULL,
+    ContentMarkdown nvarchar(max)  NOT NULL,
+    ContentHtml     nvarchar(max)  NOT NULL,
+    CoverMediaId    int            NULL,
+    ReadingMinutes  smallint       NOT NULL CONSTRAINT DF_BlogPost_ReadingMinutes DEFAULT (1),
+    IsActive        bit            NOT NULL CONSTRAINT DF_BlogPost_IsActive DEFAULT (0),
+    ViewCount       int            NOT NULL CONSTRAINT DF_BlogPost_ViewCount DEFAULT (0),
+    LikeCount       int            NOT NULL CONSTRAINT DF_BlogPost_LikeCount DEFAULT (0),
+    CreatedUtc      datetime2(0)   NOT NULL CONSTRAINT DF_BlogPost_CreatedUtc DEFAULT (SYSUTCDATETIME()),
+    UpdatedUtc      datetime2(0)   NOT NULL CONSTRAINT DF_BlogPost_UpdatedUtc DEFAULT (SYSUTCDATETIME()),
+    PublishedUtc    datetime2(0)   NULL, -- set the first time the post is activated
+    CONSTRAINT CK_BlogPost_Slug CHECK (Slug COLLATE Latin1_General_BIN NOT LIKE '%[^a-z0-9-]%' AND LEN(Slug) > 0)
+);
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_BlogPost_Active_Published' AND object_id = OBJECT_ID(N'dbo.BlogPost'))
+CREATE INDEX IX_BlogPost_Active_Published ON dbo.BlogPost (IsActive, PublishedUtc DESC)
+    INCLUDE (Title, Slug, Summary, CoverMediaId, ReadingMinutes, ViewCount, LikeCount, UpdatedUtc);
+GO
+
+-- Categories: one per post (optional); managed in the admin panel. Categories are never deleted, only deactivated:
+-- a post of an inactive category is hidden on the site (its own IsActive is kept, so reactivating brings it back).
+IF OBJECT_ID(N'dbo.BlogCategory', N'U') IS NULL
+CREATE TABLE dbo.BlogCategory (
+    Id          int IDENTITY(1,1) NOT NULL CONSTRAINT PK_BlogCategory PRIMARY KEY,
+    Name        nvarchar(60)  NOT NULL,
+    Slug        varchar(70)   NOT NULL CONSTRAINT UQ_BlogCategory_Slug UNIQUE,
+    Description nvarchar(300) NULL, -- category page meta description / intro
+    SortOrder   smallint      NOT NULL CONSTRAINT DF_BlogCategory_SortOrder DEFAULT (0),
+    IsActive    bit           NOT NULL CONSTRAINT DF_BlogCategory_IsActive DEFAULT (1),
+    CONSTRAINT CK_BlogCategory_Slug CHECK (Slug COLLATE Latin1_General_BIN NOT LIKE '%[^a-z0-9-]%' AND LEN(Slug) > 0),
+    CONSTRAINT CK_BlogCategory_SortOrder CHECK (SortOrder BETWEEN 0 AND 9999)
+);
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UQ_BlogCategory_Name' AND object_id = OBJECT_ID(N'dbo.BlogCategory'))
+CREATE UNIQUE INDEX UQ_BlogCategory_Name ON dbo.BlogCategory (Name); -- case-insensitive (database collation)
+GO
+IF COL_LENGTH(N'dbo.BlogPost', N'CategoryId') IS NULL
+ALTER TABLE dbo.BlogPost ADD CategoryId int NULL;
+GO
+-- No cascade: a category that has posts can't be deleted (there is no delete in the app either).
+IF OBJECT_ID(N'dbo.FK_BlogPost_Category', N'F') IS NULL
+ALTER TABLE dbo.BlogPost ADD CONSTRAINT FK_BlogPost_Category FOREIGN KEY (CategoryId) REFERENCES dbo.BlogCategory (Id);
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_BlogPost_Category' AND object_id = OBJECT_ID(N'dbo.BlogPost'))
+CREATE INDEX IX_BlogPost_Category ON dbo.BlogPost (CategoryId);
+GO
+
+IF OBJECT_ID(N'dbo.BlogTag', N'U') IS NULL
+CREATE TABLE dbo.BlogTag (
+    Id   int IDENTITY(1,1) NOT NULL CONSTRAINT PK_BlogTag PRIMARY KEY,
+    Name nvarchar(50) NOT NULL,
+    Slug varchar(60)  NOT NULL CONSTRAINT UQ_BlogTag_Slug UNIQUE,
+    CONSTRAINT CK_BlogTag_Slug CHECK (Slug COLLATE Latin1_General_BIN NOT LIKE '%[^a-z0-9-]%' AND LEN(Slug) > 0)
+);
+GO
+
+IF OBJECT_ID(N'dbo.BlogPostTag', N'U') IS NULL
+CREATE TABLE dbo.BlogPostTag (
+    PostId int NOT NULL CONSTRAINT FK_BlogPostTag_Post REFERENCES dbo.BlogPost (Id) ON DELETE CASCADE,
+    TagId  int NOT NULL CONSTRAINT FK_BlogPostTag_Tag  REFERENCES dbo.BlogTag (Id)  ON DELETE CASCADE,
+    CONSTRAINT PK_BlogPostTag PRIMARY KEY (PostId, TagId)
+);
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_BlogPostTag_Tag' AND object_id = OBJECT_ID(N'dbo.BlogPostTag'))
+CREATE INDEX IX_BlogPostTag_Tag ON dbo.BlogPostTag (TagId, PostId);
+GO
+
+-- Kind: 1 = image (shown inline, served via /img/blog/{id}), 2 = file (download via /Blog/dosya/{id}).
+-- PostId is NULL while the post is still being written; set when the post is saved. Orphans are cleaned up daily.
+IF OBJECT_ID(N'dbo.BlogMedia', N'U') IS NULL
+CREATE TABLE dbo.BlogMedia (
+    Id            int IDENTITY(1,1) NOT NULL CONSTRAINT PK_BlogMedia PRIMARY KEY,
+    PostId        int            NULL CONSTRAINT FK_BlogMedia_Post REFERENCES dbo.BlogPost (Id) ON DELETE CASCADE,
+    Kind          tinyint        NOT NULL CONSTRAINT CK_BlogMedia_Kind CHECK (Kind IN (1, 2)),
+    FileName      nvarchar(200)  NOT NULL,
+    ContentType   varchar(100)   NOT NULL,
+    SizeBytes     int            NOT NULL,
+    Sha256        char(64)       NOT NULL,
+    Data          varbinary(max) NOT NULL,
+    DownloadCount int            NOT NULL CONSTRAINT DF_BlogMedia_DownloadCount DEFAULT (0),
+    CreatedUtc    datetime2(0)   NOT NULL CONSTRAINT DF_BlogMedia_CreatedUtc DEFAULT (SYSUTCDATETIME())
+);
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_BlogMedia_Post' AND object_id = OBJECT_ID(N'dbo.BlogMedia'))
+CREATE INDEX IX_BlogMedia_Post ON dbo.BlogMedia (PostId, Kind) INCLUDE (FileName, SizeBytes, DownloadCount, CreatedUtc);
+GO
+-- Cover image FK: NO ACTION (a cascade here would form a cycle with BlogMedia.PostId); BlogPostDelete clears it first.
+IF OBJECT_ID(N'dbo.FK_BlogPost_CoverMedia', N'F') IS NULL
+ALTER TABLE dbo.BlogPost ADD CONSTRAINT FK_BlogPost_CoverMedia FOREIGN KEY (CoverMediaId) REFERENCES dbo.BlogMedia (Id);
+GO
+-- FK lookup when a media row is deleted.
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_BlogPost_CoverMedia' AND object_id = OBJECT_ID(N'dbo.BlogPost'))
+CREATE INDEX IX_BlogPost_CoverMedia ON dbo.BlogPost (CoverMediaId);
+GO
+
+-- One like per visitor: VisitorHash = HMAC-SHA256(IP + User-Agent); the raw IP is never stored here.
+IF OBJECT_ID(N'dbo.BlogLike', N'U') IS NULL
+CREATE TABLE dbo.BlogLike (
+    PostId      int          NOT NULL CONSTRAINT FK_BlogLike_Post REFERENCES dbo.BlogPost (Id) ON DELETE CASCADE,
+    VisitorHash binary(32)   NOT NULL,
+    CreatedUtc  datetime2(0) NOT NULL CONSTRAINT DF_BlogLike_CreatedUtc DEFAULT (SYSUTCDATETIME()),
+    CONSTRAINT PK_BlogLike PRIMARY KEY (PostId, VisitorHash)
+);
+GO
+
+IF OBJECT_ID(N'dbo.BlogComment', N'U') IS NULL
+CREATE TABLE dbo.BlogComment (
+    Id          int IDENTITY(1,1) NOT NULL CONSTRAINT PK_BlogComment PRIMARY KEY,
+    PostId      int            NOT NULL CONSTRAINT FK_BlogComment_Post REFERENCES dbo.BlogPost (Id) ON DELETE CASCADE,
+    Name        nvarchar(75)   NOT NULL,
+    Body        nvarchar(2000) NOT NULL,
+    IsApproved  bit            NOT NULL CONSTRAINT DF_BlogComment_IsApproved DEFAULT (0),
+    CreatedUtc  datetime2(0)   NOT NULL CONSTRAINT DF_BlogComment_CreatedUtc DEFAULT (SYSUTCDATETIME()),
+    IPAdress    varchar(45)    NULL,
+    UserGeo     nvarchar(75)   NULL,
+    UserInfo    nvarchar(250)  NULL
+);
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_BlogComment_Post' AND object_id = OBJECT_ID(N'dbo.BlogComment'))
+CREATE INDEX IX_BlogComment_Post ON dbo.BlogComment (PostId, IsApproved, CreatedUtc);
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_BlogComment_IP_Created' AND object_id = OBJECT_ID(N'dbo.BlogComment'))
+CREATE INDEX IX_BlogComment_IP_Created ON dbo.BlogComment (IPAdress, CreatedUtc);
+GO
+
+-- ---------------------------------------------------------------------
+-- Stored procedures
+-- ---------------------------------------------------------------------
+
+-- Insert (@Id = 0) or update a post with its tags and media in one transaction.
+-- @TagsJson:     [{"n":"C#","s":"csharp"}, ...]
+-- @MediaIdsJson: [12, 15, ...] media referenced by the post (unattached uploads are linked to it)
+-- Returns: Id of the post (> 0), -1 = post not found, -2 = slug already used by another post, -3 = category not found.
+CREATE OR ALTER PROCEDURE dbo.BlogPostSave
+    @Id              int,
+    @Title           nvarchar(150),
+    @Slug            varchar(120),
+    @Summary         nvarchar(300),
+    @ContentMarkdown nvarchar(max),
+    @ContentHtml     nvarchar(max),
+    @CoverMediaId    int = NULL,
+    @ReadingMinutes  smallint,
+    @IsActive        bit,
+    @TagsJson        nvarchar(max) = N'[]',
+    @MediaIdsJson    nvarchar(max) = N'[]',
+    @CategoryId      int = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    IF EXISTS (SELECT 1 FROM dbo.BlogPost WHERE Slug = @Slug AND Id <> @Id)
+    BEGIN
+        SELECT -2 AS Result;
+        RETURN;
+    END
+    IF @CategoryId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.BlogCategory WHERE Id = @CategoryId)
+    BEGIN
+        SELECT -3 AS Result;
+        RETURN;
+    END
+
+    BEGIN TRAN;
+
+    IF @Id = 0
+    BEGIN
+        INSERT dbo.BlogPost (Title, Slug, Summary, ContentMarkdown, ContentHtml, ReadingMinutes, IsActive, PublishedUtc, CategoryId)
+        VALUES (@Title, @Slug, @Summary, @ContentMarkdown, @ContentHtml, @ReadingMinutes, @IsActive,
+                CASE WHEN @IsActive = 1 THEN SYSUTCDATETIME() END, @CategoryId);
+        SET @Id = SCOPE_IDENTITY();
+    END
+    ELSE
+    BEGIN
+        UPDATE dbo.BlogPost
+           SET Title = @Title, Slug = @Slug, Summary = @Summary,
+               ContentMarkdown = @ContentMarkdown, ContentHtml = @ContentHtml,
+               ReadingMinutes = @ReadingMinutes, IsActive = @IsActive, CategoryId = @CategoryId,
+               PublishedUtc = COALESCE(PublishedUtc, CASE WHEN @IsActive = 1 THEN SYSUTCDATETIME() END),
+               UpdatedUtc = SYSUTCDATETIME()
+         WHERE Id = @Id;
+        IF @@ROWCOUNT = 0
+        BEGIN
+            ROLLBACK;
+            SELECT -1 AS Result;
+            RETURN;
+        END
+    END
+
+    -- Media: link unattached uploads referenced by this post; the cover must be an image of this post.
+    UPDATE m SET PostId = @Id
+      FROM dbo.BlogMedia m
+      JOIN OPENJSON(@MediaIdsJson) j ON TRY_CAST(j.value AS int) = m.Id
+     WHERE m.PostId IS NULL;
+    IF @CoverMediaId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.BlogMedia WHERE Id = @CoverMediaId AND Kind = 1 AND PostId = @Id)
+        SET @CoverMediaId = NULL;
+    UPDATE dbo.BlogPost SET CoverMediaId = @CoverMediaId WHERE Id = @Id;
+
+    -- Tags: create missing ones, then replace this post's tag list.
+    DECLARE @tags TABLE (Name nvarchar(50) NOT NULL, Slug varchar(60) NOT NULL PRIMARY KEY);
+    INSERT @tags (Name, Slug)
+    SELECT MIN(LEFT(t.n, 50)), LEFT(t.s, 60)
+      FROM OPENJSON(@TagsJson) WITH (n nvarchar(50) '$.n', s varchar(60) '$.s') t
+     WHERE LEN(t.s) > 0 AND t.s COLLATE Latin1_General_BIN NOT LIKE '%[^a-z0-9-]%'
+     GROUP BY LEFT(t.s, 60);
+
+    INSERT dbo.BlogTag (Name, Slug)
+    SELECT t.Name, t.Slug FROM @tags t
+     WHERE NOT EXISTS (SELECT 1 FROM dbo.BlogTag bt WHERE bt.Slug = t.Slug);
+
+    DELETE FROM dbo.BlogPostTag WHERE PostId = @Id;
+    INSERT dbo.BlogPostTag (PostId, TagId)
+    SELECT @Id, bt.Id FROM dbo.BlogTag bt JOIN @tags t ON t.Slug = bt.Slug;
+
+    -- Tags no post uses any more.
+    DELETE bt FROM dbo.BlogTag bt WHERE NOT EXISTS (SELECT 1 FROM dbo.BlogPostTag pt WHERE pt.TagId = bt.Id);
+
+    COMMIT;
+    SELECT @Id AS Result;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.BlogPostDelete
+    @Id int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRAN;
+    UPDATE dbo.BlogPost SET CoverMediaId = NULL WHERE Id = @Id;
+    DELETE FROM dbo.BlogPost WHERE Id = @Id; -- tags links, media, likes and comments cascade
+    DELETE bt FROM dbo.BlogTag bt WHERE NOT EXISTS (SELECT 1 FROM dbo.BlogPostTag pt WHERE pt.TagId = bt.Id);
+    COMMIT;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.BlogPostStatusUpdate
+    @Id int,
+    @IsActive bit
+AS
+BEGIN
+    SET NOCOUNT ON;
+    UPDATE dbo.BlogPost
+       SET IsActive = @IsActive,
+           PublishedUtc = COALESCE(PublishedUtc, CASE WHEN @IsActive = 1 THEN SYSUTCDATETIME() END)
+     WHERE Id = @Id;
+END;
+GO
+
+-- Insert (@Id = 0) or update a category (status is changed by BlogCategoryStatusUpdate).
+-- Returns its Id (> 0), -1 = not found, -2 = slug already used, -3 = name already used.
+CREATE OR ALTER PROCEDURE dbo.BlogCategorySave
+    @Id          int,
+    @Name        nvarchar(60),
+    @Slug        varchar(70),
+    @Description nvarchar(300) = NULL,
+    @SortOrder   smallint = 0
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (SELECT 1 FROM dbo.BlogCategory WHERE Slug = @Slug AND Id <> @Id)
+    BEGIN
+        SELECT -2 AS Result;
+        RETURN;
+    END
+    IF EXISTS (SELECT 1 FROM dbo.BlogCategory WHERE Name = @Name AND Id <> @Id)
+    BEGIN
+        SELECT -3 AS Result;
+        RETURN;
+    END
+    IF @Id = 0
+    BEGIN
+        INSERT dbo.BlogCategory (Name, Slug, Description, SortOrder) VALUES (@Name, @Slug, NULLIF(@Description, N''), @SortOrder);
+        SELECT CAST(SCOPE_IDENTITY() AS int) AS Result;
+        RETURN;
+    END
+    UPDATE dbo.BlogCategory SET Name = @Name, Slug = @Slug, Description = NULLIF(@Description, N''), SortOrder = @SortOrder WHERE Id = @Id;
+    SELECT CASE WHEN @@ROWCOUNT = 0 THEN -1 ELSE @Id END AS Result;
+END;
+GO
+
+-- Categories are deactivated, never deleted.
+DROP PROCEDURE IF EXISTS dbo.BlogCategoryDelete;
+GO
+
+-- Inactive category: its posts are hidden on the site (posts keep their own IsActive).
+CREATE OR ALTER PROCEDURE dbo.BlogCategoryStatusUpdate
+    @Id int,
+    @IsActive bit
+AS
+BEGIN
+    SET NOCOUNT ON;
+    UPDATE dbo.BlogCategory SET IsActive = @IsActive WHERE Id = @Id;
+    SELECT @@ROWCOUNT AS Result;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.BlogMediaAdd
+    @PostId      int = NULL,
+    @Kind        tinyint,
+    @FileName    nvarchar(200),
+    @ContentType varchar(100),
+    @Sha256      char(64),
+    @Data        varbinary(max)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @PostId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.BlogPost WHERE Id = @PostId) SET @PostId = NULL;
+    INSERT dbo.BlogMedia (PostId, Kind, FileName, ContentType, SizeBytes, Sha256, Data)
+    VALUES (@PostId, @Kind, @FileName, @ContentType, DATALENGTH(@Data), @Sha256, @Data);
+    SELECT CAST(SCOPE_IDENTITY() AS int) AS Id;
+END;
+GO
+
+-- Counts a view (the app already skips bots and repeat visits within 24 hours).
+CREATE OR ALTER PROCEDURE dbo.BlogViewAdd
+    @PostId int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    UPDATE p SET ViewCount = ViewCount + 1 FROM dbo.BlogPost p
+     WHERE p.Id = @PostId AND p.IsActive = 1 AND NOT EXISTS (SELECT 1 FROM dbo.BlogCategory c WHERE c.Id = p.CategoryId AND c.IsActive = 0);
+END;
+GO
+
+-- Like / unlike. Returns Liked (1/0) and the new LikeCount; Liked = -1 when the post is not visible.
+CREATE OR ALTER PROCEDURE dbo.BlogLikeToggle
+    @PostId      int,
+    @VisitorHash binary(32)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    IF NOT EXISTS (SELECT 1 FROM dbo.BlogPost p WHERE p.Id = @PostId AND p.IsActive = 1 AND NOT EXISTS (SELECT 1 FROM dbo.BlogCategory c WHERE c.Id = p.CategoryId AND c.IsActive = 0))
+    BEGIN
+        SELECT -1 AS Liked, 0 AS LikeCount;
+        RETURN;
+    END
+    DECLARE @liked int;
+    BEGIN TRAN;
+    DELETE FROM dbo.BlogLike WITH (UPDLOCK, HOLDLOCK) WHERE PostId = @PostId AND VisitorHash = @VisitorHash;
+    IF @@ROWCOUNT > 0
+        SET @liked = 0;
+    ELSE
+    BEGIN
+        INSERT dbo.BlogLike (PostId, VisitorHash) VALUES (@PostId, @VisitorHash);
+        SET @liked = 1;
+    END
+    UPDATE dbo.BlogPost SET LikeCount = (SELECT COUNT(*) FROM dbo.BlogLike WHERE PostId = @PostId) WHERE Id = @PostId;
+    COMMIT;
+    SELECT @liked AS Liked, LikeCount FROM dbo.BlogPost WHERE Id = @PostId;
+END;
+GO
+
+-- Returns 0 = saved (waits for approval), 1 = rate limited, 2 = invalid / post not visible.
+CREATE OR ALTER PROCEDURE dbo.BlogCommentAdd
+    @PostId   int,
+    @Name     nvarchar(75),
+    @Body     nvarchar(2000),
+    @IPAdress varchar(45),
+    @UserGeo  nvarchar(75),
+    @UserInfo nvarchar(250)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @Name IS NULL OR LEN(TRIM(@Name)) = 0 OR @Body IS NULL OR LEN(TRIM(@Body)) = 0
+       OR NOT EXISTS (SELECT 1 FROM dbo.BlogPost p WHERE p.Id = @PostId AND p.IsActive = 1 AND NOT EXISTS (SELECT 1 FROM dbo.BlogCategory c WHERE c.Id = p.CategoryId AND c.IsActive = 0))
+    BEGIN
+        SELECT 2 AS Result;
+        RETURN;
+    END
+    -- Max 3 comments per IP in 10 minutes.
+    IF (SELECT COUNT(*) FROM dbo.BlogComment
+         WHERE IPAdress = @IPAdress AND CreatedUtc > DATEADD(MINUTE, -10, SYSUTCDATETIME())) >= 3
+    BEGIN
+        SELECT 1 AS Result;
+        RETURN;
+    END
+    INSERT dbo.BlogComment (PostId, Name, Body, IPAdress, UserGeo, UserInfo)
+    VALUES (@PostId, TRIM(@Name), TRIM(@Body), @IPAdress, @UserGeo, @UserInfo);
+    SELECT 0 AS Result;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.BlogCommentApprove
+    @Id int,
+    @IsApproved bit
+AS
+BEGIN
+    SET NOCOUNT ON;
+    UPDATE dbo.BlogComment SET IsApproved = @IsApproved WHERE Id = @Id;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.BlogCommentDelete
+    @Id int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DELETE FROM dbo.BlogComment WHERE Id = @Id;
+END;
+GO
+
+-- Uploads never attached to a saved post (editor closed without saving), older than @Hours.
+CREATE OR ALTER PROCEDURE dbo.BlogMediaCleanup
+    @Hours int = 48
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DELETE m FROM dbo.BlogMedia m
+     WHERE m.PostId IS NULL
+       AND m.CreatedUtc < DATEADD(HOUR, -@Hours, SYSUTCDATETIME())
+       AND NOT EXISTS (SELECT 1 FROM dbo.BlogPost p WHERE p.CoverMediaId = m.Id);
+END;
+GO
+
+-- Admin dashboard: blog totals (one row). "Visible" = active post in an active category (or none), same rule as the site.
+CREATE OR ALTER PROCEDURE dbo.BlogDashboardTotals
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT
+        COUNT(*)                                                                    AS PostCount,
+        ISNULL(SUM(CASE WHEN p.IsActive = 1 AND ISNULL(c.IsActive, 1) = 1 THEN 1 ELSE 0 END), 0) AS VisiblePostCount,
+        ISNULL(SUM(CASE WHEN p.IsActive = 0 THEN 1 ELSE 0 END), 0)                  AS DraftPostCount,
+        ISNULL(SUM(CAST(p.ViewCount AS bigint)), 0)                                 AS ViewCount,
+        ISNULL(SUM(CAST(p.LikeCount AS bigint)), 0)                                 AS LikeCount,
+        (SELECT COUNT(*) FROM dbo.BlogComment WHERE IsApproved = 1)                 AS ApprovedCommentCount,
+        (SELECT COUNT(*) FROM dbo.BlogComment WHERE IsApproved = 0)                 AS PendingCommentCount,
+        (SELECT ISNULL(SUM(CAST(DownloadCount AS bigint)), 0) FROM dbo.BlogMedia WHERE Kind = 2) AS FileDownloadCount,
+        (SELECT COUNT(*) FROM dbo.BlogCategory WHERE IsActive = 1)                  AS ActiveCategoryCount
+    FROM dbo.BlogPost p
+    LEFT JOIN dbo.BlogCategory c ON c.Id = p.CategoryId;
+END;
+GO
+
+-- Admin dashboard: most viewed posts.
+CREATE OR ALTER PROCEDURE dbo.BlogDashboardTopPosts
+    @Top int = 10
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT TOP (@Top)
+        p.Id, p.Title, p.Slug, p.ViewCount, p.LikeCount, p.PublishedUtc,
+        c.Name AS CategoryName,
+        CAST(CASE WHEN p.IsActive = 1 AND ISNULL(c.IsActive, 1) = 1 THEN 1 ELSE 0 END AS bit) AS IsVisible,
+        (SELECT COUNT(*) FROM dbo.BlogComment bc WHERE bc.PostId = p.Id AND bc.IsApproved = 1) AS CommentCount,
+        (SELECT ISNULL(SUM(m.DownloadCount), 0) FROM dbo.BlogMedia m WHERE m.PostId = p.Id AND m.Kind = 2) AS DownloadCount
+    FROM dbo.BlogPost p
+    LEFT JOIN dbo.BlogCategory c ON c.Id = p.CategoryId
+    ORDER BY p.ViewCount DESC, p.LikeCount DESC, p.Id DESC;
+END;
+GO

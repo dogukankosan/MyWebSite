@@ -69,6 +69,8 @@ builder.Services.AddAuthorization();
 builder.Services.AddMemoryCache();
 // Public site: cached data + resized images, and background visit logging.
 builder.Services.AddSingleton<HomeDataService>();
+builder.Services.AddSingleton<BlogDataService>();
+builder.Services.AddSingleton<MathCaptcha>();
 builder.Services.AddSingleton<BackgroundTaskQueue>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<BackgroundTaskQueue>());
 builder.Services.AddHostedService<LogRetentionService>();
@@ -91,6 +93,19 @@ builder.Services.Configure<IpRateLimitOptions>(options =>
             Period = "1m",
             Limit = 40 
         },
+        // Blog likes and comments (comments are also limited to 3 per 10 minutes in dbo.BlogCommentAdd).
+        new RateLimitRule
+        {
+            Endpoint = "POST:/Blog/*",
+            Period = "1m",
+            Limit = 30
+        },
+        new RateLimitRule
+        {
+            Endpoint = "GET:/Blog/dosya/*",
+            Period = "1m",
+            Limit = 60
+        },
         new RateLimitRule
         {
             Endpoint = "*",
@@ -109,7 +124,7 @@ builder.Services.AddResponseCompression(options =>
     options.MimeTypes = new[]
     {
         "text/plain", "text/css", "text/html", "text/xml",
-        "application/json", "application/xml",
+        "application/json", "application/xml", "application/rss+xml",
         "application/javascript", "text/javascript",
         "image/svg+xml"
     };
@@ -174,6 +189,7 @@ app.Use(async (ctx, next) =>
 {
     if (!HttpMethods.IsHead(ctx.Request.Method)) { await next(); return; }
     ctx.Request.Method = HttpMethods.Get;
+    ctx.Items["HeadRequest"] = true; // e.g. blog view/download counters skip these (link checkers, previews)
     Stream originalBody = ctx.Response.Body;
     ctx.Response.Body = Stream.Null;
     try { await next(); }

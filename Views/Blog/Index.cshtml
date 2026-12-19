@@ -1,0 +1,256 @@
+@model BlogListViewModel
+@using MyWebSite.Classes
+@{
+    Layout = "_BlogLayout";
+    string name = (string?)ViewBag.AboutName ?? string.Empty;
+    string root = SiteInfo.BaseUrl;
+    BlogCategoryItem? cat = Model.CurrentCategory;
+    string basePath = cat != null ? $"/Blog/kategori/{cat.Slug}"
+                    : Model.CurrentTag != null ? $"/Blog/etiket/{Model.CurrentTag.Slug}" : "/Blog";
+    string title = cat != null ? $"{cat.Name} | Blog | {name}"
+                 : Model.CurrentTag != null ? $"{Model.CurrentTag.Name} Yazıları | Blog | {name}" : $"Blog | {name}";
+    if (Model.Page > 1) title = $"{title} — Sayfa {Model.Page}";
+    string description = cat != null
+        ? (!string.IsNullOrWhiteSpace(cat.Description) ? cat.Description! : $"{name} blogunda {cat.Name} kategorisindeki yazılar: örnek kodlar, ipuçları ve deneyimler.")
+        : Model.CurrentTag != null
+        ? $"{name} blogunda {Model.CurrentTag.Name} etiketli yazılar: örnek kodlar, ipuçları ve deneyimler."
+        : $"{name} — yazılım, C#, .NET, SQL Server, ERP entegrasyonu ve otomasyon üzerine yazılar, örnek kodlar ve notlar.";
+    bool isFiltered = cat != null || Model.CurrentTag != null;
+    if (description.Length > 160) description = description[..157] + "…";
+    string canonical = root + basePath + (Model.Page > 1 ? $"?sayfa={Model.Page}" : "");
+    // Search results and empty lists (also an empty category) stay out of the index.
+    bool noindex = !Model.HasAnyPost || !string.IsNullOrEmpty(Model.Query) || (cat != null && cat.PostCount == 0)
+                   || (Model.CurrentTag != null && Model.CurrentTag.PostCount < BlogDataService.TagIndexMinPosts);
+    string ogImage = !string.IsNullOrEmpty((string?)ViewBag.Picture1) ? root + ViewBag.Picture1 : root + "/icon-512.png";
+    string PageUrl(int p)
+    {
+        List<string> qs = new();
+        if (!string.IsNullOrEmpty(Model.Query)) qs.Add("q=" + Uri.EscapeDataString(Model.Query));
+        if (p > 1) qs.Add("sayfa=" + p);
+        return basePath + (qs.Count > 0 ? "?" + string.Join("&", qs) : "");
+    }
+}
+@section Head {
+    <title>@title</title>
+    <meta name="description" content="@description" />
+    <meta name="author" content="@name" />
+    <meta name="robots" content="@(noindex ? "noindex, follow" : "index, follow, max-image-preview:large")" />
+    <link rel="canonical" href="@canonical" />
+    @if (Model.Page > 1) { <link rel="prev" href="@(root + PageUrl(Model.Page - 1))" /> }
+    @if (Model.Page < Model.TotalPages) { <link rel="next" href="@(root + PageUrl(Model.Page + 1))" /> }
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="tr_TR" />
+    <meta property="og:site_name" content="@name" />
+    <meta property="og:title" content="@title" />
+    <meta property="og:description" content="@description" />
+    <meta property="og:url" content="@canonical" />
+    <meta property="og:image" content="@ogImage" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="@title" />
+    <meta name="twitter:description" content="@description" />
+    <meta name="twitter:image" content="@ogImage" />
+    @if (Model.Posts.Count > 0)
+    {
+        object ld = new Dictionary<string, object?>
+        {
+            ["@context"] = "https://schema.org",
+            ["@type"] = "Blog",
+            ["name"] = cat != null ? $"{cat.Name} | Blog | {name}" : $"Blog | {name}",
+            ["description"] = description,
+            ["url"] = root + basePath,
+            ["inLanguage"] = "tr-TR",
+            ["author"] = new Dictionary<string, object?> { ["@type"] = "Person", ["name"] = name, ["url"] = root + "/" },
+            ["blogPost"] = Model.Posts.Select(p => new Dictionary<string, object?>
+            {
+                ["@type"] = "BlogPosting",
+                ["headline"] = p.Title,
+                ["url"] = $"{root}/Blog/{p.Slug}",
+                ["datePublished"] = p.DisplayDateUtc.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+                ["dateModified"] = p.UpdatedUtc.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+                ["image"] = p.CoverMediaId is int c ? $"{root}/img/blog/{c}" : null
+            }).ToList()
+        };
+        <script type="application/ld+json">@Html.Raw(BlogView.JsonLd(ld))</script>
+    }
+    @if (isFiltered)
+    {
+        object crumbs = new Dictionary<string, object?>
+        {
+            ["@context"] = "https://schema.org",
+            ["@type"] = "BreadcrumbList",
+            ["itemListElement"] = new[]
+            {
+                new Dictionary<string, object?> { ["@type"] = "ListItem", ["position"] = 1, ["name"] = "Ana Sayfa", ["item"] = root + "/" },
+                new Dictionary<string, object?> { ["@type"] = "ListItem", ["position"] = 2, ["name"] = "Blog", ["item"] = root + "/Blog" },
+                new Dictionary<string, object?> { ["@type"] = "ListItem", ["position"] = 3, ["name"] = cat?.Name ?? "#" + Model.CurrentTag!.Name, ["item"] = root + basePath }
+            }
+        };
+        <script type="application/ld+json">@Html.Raw(BlogView.JsonLd(crumbs))</script>
+    }
+}
+
+<section class="blog-hero">
+    <div class="container">
+        @if (cat != null)
+        {
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb blog-breadcrumb">
+                    <li class="breadcrumb-item"><a href="/">Ana Sayfa</a></li>
+                    <li class="breadcrumb-item"><a href="/Blog">Blog</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">@cat.Name</li>
+                </ol>
+            </nav>
+            <h1 class="hero-title"><i class="bi bi-folder2-open hero-icon" aria-hidden="true"></i>@cat.Name</h1>
+            <p class="hero-sub">@(!string.IsNullOrWhiteSpace(cat.Description) ? cat.Description : $"{cat.PostCount} yazı")</p>
+        }
+        else if (Model.CurrentTag != null)
+        {
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb blog-breadcrumb">
+                    <li class="breadcrumb-item"><a href="/">Ana Sayfa</a></li>
+                    <li class="breadcrumb-item"><a href="/Blog">Blog</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">#@Model.CurrentTag.Name</li>
+                </ol>
+            </nav>
+            <h1 class="hero-title"><span class="hero-hash">#</span>@Model.CurrentTag.Name</h1>
+            <p class="hero-sub">@Model.CurrentTag.PostCount yazı</p>
+        }
+        else
+        {
+            <p class="hero-kicker"><span class="prompt">PS C:\blog&gt;</span> Get-ChildItem -Recurse</p>
+            <h1 class="hero-title">Blog</h1>
+            <p class="hero-sub">Yazılım, C#, .NET, SQL Server, ERP entegrasyonu ve otomasyon üzerine notlar, örnek kodlar ve deneyimler.</p>
+        }
+
+        @if (Model.HasAnyPost)
+        {
+            <form class="blog-search" method="get" action="@basePath" role="search">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input type="search" name="q" value="@Model.Query" maxlength="100" placeholder="Yazılarda ara..." aria-label="Yazılarda ara" />
+                @if (!string.IsNullOrEmpty(Model.Query))
+                {
+                    <a href="@basePath" class="search-clear" aria-label="Aramayı temizle"><i class="bi bi-x-lg"></i></a>
+                }
+            </form>
+            @if (Model.Categories.Count > 0)
+            {
+                <nav class="category-nav" aria-label="Kategoriler">
+                    <a href="/Blog" class="category-pill @(!isFiltered ? "active" : "")"><i class="bi bi-grid" aria-hidden="true"></i> Tümü</a>
+                    @foreach (BlogCategoryItem c in Model.Categories)
+                    {
+                        <a href="/Blog/kategori/@c.Slug" class="category-pill @(cat?.Slug == c.Slug ? "active" : "")" @(cat?.Slug == c.Slug ? "aria-current=page" : "")>@c.Name <span>@c.PostCount</span></a>
+                    }
+                </nav>
+            }
+            @if (Model.Tags.Count > 0)
+            {
+                <div class="tag-cloud" aria-label="Etiketler">
+                    @if (Model.Categories.Count == 0)
+                    {
+                        <a href="/Blog" class="tag-pill @(!isFiltered ? "active" : "")">Tümü</a>
+                    }
+                    @foreach (BlogTagItem t in Model.Tags)
+                    {
+                        <a href="/Blog/etiket/@t.Slug" class="tag-pill @(Model.CurrentTag?.Slug == t.Slug ? "active" : "")">#@t.Name <span>@t.PostCount</span></a>
+                    }
+                </div>
+            }
+        }
+    </div>
+</section>
+
+<section class="container blog-list-section">
+    @if (!Model.HasAnyPost)
+    {
+        <div class="empty-state">
+            <div class="empty-terminal">
+                <div class="code-block-header"><span class="code-block-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="code-block-lang">blog.cs</span></div>
+                <pre><code><span class="tk-kw">public async</span> <span class="tk-type">Task</span> <span class="tk-fn">PublishFirstPostAsync</span>()
+{
+    <span class="tk-cm">// Çok yakında: yazılım, SQL, ERP ve otomasyon üzerine yazılar.</span>
+    <span class="tk-kw">await</span> <span class="tk-type">Task</span>.<span class="tk-fn">Delay</span>(<span class="tk-type">TimeSpan</span>.<span class="tk-fn">FromDays</span>(<span class="tk-num">1</span>));
+}</code></pre>
+            </div>
+            <h2>İlk yazılar hazırlanıyor</h2>
+            <p>Takipte kalmak için <a href="/">ana sayfayı</a> ziyaret edebilir ya da <a href="/Blog/rss.xml">RSS</a> ile abone olabilirsin.</p>
+        </div>
+    }
+    else if (Model.Posts.Count == 0)
+    {
+        <div class="empty-state small-empty">
+            <i class="bi bi-search"></i>
+            <h2>Sonuç bulunamadı</h2>
+            <p>"@Model.Query" için eşleşen yazı yok. <a href="@basePath">Tüm yazılara dön</a></p>
+        </div>
+    }
+    else
+    {
+        @if (!string.IsNullOrEmpty(Model.Query))
+        {
+            <p class="result-info">"@Model.Query" için @Model.TotalCount sonuç</p>
+        }
+        <div class="row g-4">
+            @for (int i = 0; i < Model.Posts.Count; i++)
+            {
+                BlogPostListItem p = Model.Posts[i];
+                bool featured = i == 0 && Model.Page == 1 && !isFiltered && string.IsNullOrEmpty(Model.Query);
+                <div class="@(featured ? "col-12" : "col-md-6 col-lg-4")">
+                    <article class="post-card @(featured ? "featured" : "")">
+                        <a href="/Blog/@p.Slug" class="post-card-cover" tabindex="-1" aria-hidden="true">
+                            @if (p.CoverMediaId is int c)
+                            {
+                                <img src="/img/blog/@c/thumb" alt="" width="720" height="405" loading="@(i < 3 ? "eager" : "lazy")" decoding="async" @(i == 0 ? "fetchpriority=high" : "") />
+                            }
+                            else
+                            {
+                                <span class="cover-placeholder"><i class="bi bi-code-slash"></i></span>
+                            }
+                        </a>
+                        <div class="post-card-body">
+                            @if (p.CategorySlug != null)
+                            {
+                                <a href="/Blog/kategori/@p.CategorySlug" class="post-card-category">@p.CategoryName</a>
+                            }
+                            @if (p.Tags.Count > 0)
+                            {
+                                <div class="post-card-tags">
+                                    @foreach (BlogTagItem t in p.Tags.Take(4))
+                                    {
+                                        <a href="/Blog/etiket/@t.Slug">#@t.Name</a>
+                                    }
+                                </div>
+                            }
+                            <h2 class="post-card-title"><a href="/Blog/@p.Slug">@p.Title</a></h2>
+                            <p class="post-card-summary">@p.Summary</p>
+                            <div class="post-meta">
+                                <time datetime="@p.DisplayDateUtc.ToString("yyyy-MM-dd")"><i class="bi bi-calendar3"></i> @BlogDataService.ToLocal(p.DisplayDateUtc).ToString("d MMMM yyyy")</time>
+                                <span><i class="bi bi-clock"></i> @p.ReadingMinutes dk</span>
+                                <span title="Görüntülenme"><i class="bi bi-eye"></i> @p.ViewCount</span>
+                                <span title="Beğeni"><i class="bi bi-heart"></i> @p.LikeCount</span>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+            }
+        </div>
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav class="blog-pagination" aria-label="Sayfalar">
+                <a class="page-btn @(Model.Page == 1 ? "disabled" : "")" href="@(Model.Page > 1 ? PageUrl(Model.Page - 1) : "#")" aria-label="Önceki sayfa"><i class="bi bi-chevron-left"></i></a>
+                @for (int pg = 1; pg <= Model.TotalPages; pg++)
+                {
+                    if (pg == 1 || pg == Model.TotalPages || Math.Abs(pg - Model.Page) <= 1)
+                    {
+                        <a class="page-btn @(pg == Model.Page ? "active" : "")" href="@PageUrl(pg)" @(pg == Model.Page ? "aria-current=page" : "")>@pg</a>
+                    }
+                    else if (Math.Abs(pg - Model.Page) == 2)
+                    {
+                        <span class="page-gap">…</span>
+                    }
+                }
+                <a class="page-btn @(Model.Page == Model.TotalPages ? "disabled" : "")" href="@(Model.Page < Model.TotalPages ? PageUrl(Model.Page + 1) : "#")" aria-label="Sonraki sayfa"><i class="bi bi-chevron-right"></i></a>
+            </nav>
+        }
+    }
+</section>

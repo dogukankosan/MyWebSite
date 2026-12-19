@@ -1,0 +1,227 @@
+@model List<BlogCategoryItem>
+@using R = MyWebSite.Business.BlogRules
+@{
+    ViewData["Title"] = "Admin Blog Kategorileri";
+    Layout = "~/Views/Shared/_adminLayout.cshtml";
+}
+<style>
+    .status-toggle { cursor: pointer; user-select: none; display: inline-flex; flex-direction: column; align-items: center; }
+    .toggle-wrapper { width: 46px; height: 24px; border-radius: 12px; background-color: #ccc; position: relative; transition: background-color .3s ease; }
+    .toggle-wrapper.active { background-color: #198754; }
+    .toggle-switch { width: 20px; height: 20px; border-radius: 50%; background: #fff; position: absolute; top: 2px; left: 2px; transition: left .3s ease; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+    .toggle-wrapper.active .toggle-switch { left: 24px; }
+</style>
+<br />
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <h4 class="card-title mb-0">Blog Kategorileri</h4>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary btn-sm" href="/AdminBlog/Liste"><i class="fa fa-blog"></i> Yazılar</a>
+        <a class="btn btn-primary btn-sm" href="/AdminBlog/Ekle"><i class="fa fa-plus"></i> Yeni Yazı</a>
+    </div>
+</div>
+<hr />
+<partial name="_StatusToast" />
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h6 class="mb-3" id="formTitle"><i class="fa fa-folder-plus"></i> Yeni Kategori</h6>
+                <form id="categoryForm" novalidate>
+                    <input type="hidden" id="Id" name="Id" value="0" />
+                    <div class="mb-2">
+                        <label class="form-label small mb-1" for="Name">Ad</label>
+                        <input type="text" class="form-control form-control-sm" id="Name" name="Name" placeholder="ör. SQL Server" autocomplete="off"
+                               data-rules required minlength="@R.CategoryNameMin" maxlength="@R.CategoryNameMax"
+                               data-msg-required="@R.CategoryNameRequired" data-msg-length="@R.CategoryNameLength" />
+                        <div class="invalid-feedback d-block" data-error-for="Name"></div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small mb-1" for="Slug">Adres</label>
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text">/Blog/kategori/</span>
+                            <input type="text" class="form-control font-monospace" id="Slug" name="Slug" placeholder="otomatik" autocomplete="off"
+                                   data-rules maxlength="@R.CategorySlugMax" data-msg-length="@R.CategorySlugLength" />
+                        </div>
+                        <div class="invalid-feedback d-block" data-error-for="Slug"></div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small mb-1" for="Description">Açıklama <span class="text-muted">(kategori sayfasında ve Google'da görünür)</span></label>
+                        <textarea class="form-control form-control-sm" id="Description" name="Description" rows="3" placeholder="ör. SQL Server sorguları, performans ve ETA entegrasyonu üzerine yazılar."
+                                  data-rules maxlength="@R.CategoryDescriptionMax" data-msg-length="@R.CategoryDescriptionLength"></textarea>
+                        <div class="invalid-feedback d-block" data-error-for="Description"></div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small mb-1" for="SortOrder">Sıra</label>
+                        <input type="number" class="form-control form-control-sm" id="SortOrder" name="SortOrder" value="0" step="1"
+                               data-rules required min="@R.CategorySortMin" max="@R.CategorySortMax"
+                               data-msg-required="@R.CategorySortRange" data-msg-range="@R.CategorySortRange" />
+                        <div class="invalid-feedback d-block" data-error-for="SortOrder"></div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm flex-fill" id="btnSave"><i class="fa fa-save"></i> Kaydet</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="btnCancel">Vazgeç</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="table-responsive">
+            <table class="table table-hover table-bordered align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width:60px">Sıra</th>
+                        <th>Kategori</th>
+                        <th class="text-center" style="width:70px">Yazı</th>
+                        <th class="text-center" style="width:90px">Durum</th>
+                        <th class="text-center" style="width:100px">İşlemler</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Count == 0)
+                    {
+                        <tr><td colspan="5" class="text-center text-muted py-4">Henüz kategori yok. Soldan ekleyebilirsin.</td></tr>
+                    }
+                    @foreach (BlogCategoryItem c in Model)
+                    {
+                        <tr class="@(c.IsActive ? "" : "table-secondary text-muted")">
+                            <td>@c.SortOrder</td>
+                            <td>
+                                <span class="fw-semibold">@c.Name</span>
+                                <div class="small text-muted">/Blog/kategori/@c.Slug</div>
+                                @if (!string.IsNullOrEmpty(c.Description))
+                                {
+                                    <div class="small text-secondary">@c.Description</div>
+                                }
+                            </td>
+                            <td class="text-center">@c.PostCount</td>
+                            <td class="text-center">
+                                <div class="status-toggle" data-id="@c.Id" data-name="@c.Name" data-count="@c.PostCount" title="Aktif / pasif">
+                                    <div class="toggle-wrapper @(c.IsActive ? "active" : "")"><div class="toggle-switch"></div></div>
+                                    <div class="status-label mt-1 small fw-semibold"><span>@(c.IsActive ? "Aktif" : "Pasif")</span></div>
+                                </div>
+                            </td>
+                            <td class="text-center text-nowrap">
+                                <button type="button" class="btn btn-outline-info btn-sm" title="Düzenle"
+                                        data-edit="@c.Id" data-name="@c.Name" data-slug="@c.Slug" data-description="@c.Description" data-sort="@c.SortOrder"><i class="fa fa-pencil-alt"></i></button>
+                                <a class="btn btn-outline-secondary btn-sm view-link @(c.IsActive ? "" : "disabled")" href="/Blog/kategori/@c.Slug" target="_blank" title="Sitede gör"><i class="fa fa-eye"></i></a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <small class="text-muted">Kategoriler silinmez. Pasif kategori ve içindeki tüm yazılar sitede gizlenir; yazıların kendi yayın durumu değişmez, kategoriyi tekrar aktif yaptığında geri gelirler. Yazısı olmayan kategoriler blogda görünmez.</small>
+    </div>
+</div>
+<br />
+
+<script src="~/js/form-rules.js" asp-append-version="true"></script>
+<script>
+    (function () {
+        const form = document.getElementById('categoryForm');
+        const $ = id => document.getElementById(id);
+        FormRules.live(form);
+
+        function clearErrors() {
+            form.querySelectorAll('[data-error-for]').forEach(el => el.textContent = '');
+            form.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+        }
+
+        function resetForm() {
+            form.reset();
+            $('Id').value = '0';
+            $('SortOrder').value = '0';
+            $('formTitle').innerHTML = '<i class="fa fa-folder-plus"></i> Yeni Kategori';
+            $('btnCancel').classList.add('d-none');
+            clearErrors();
+        }
+
+        $('btnCancel').addEventListener('click', resetForm);
+
+        document.addEventListener('click', async function (e) {
+            const edit = e.target.closest('[data-edit]');
+            if (edit) {
+                clearErrors();
+                $('Id').value = edit.dataset.edit;
+                $('Name').value = edit.dataset.name;
+                $('Slug').value = edit.dataset.slug;
+                $('Description').value = edit.dataset.description || '';
+                $('SortOrder').value = edit.dataset.sort;
+                $('formTitle').innerHTML = '<i class="fa fa-pencil-alt"></i> Kategoriyi Düzenle';
+                $('btnCancel').classList.remove('d-none');
+                $('Name').focus();
+                return;
+            }
+
+            const toggle = e.target.closest('.status-toggle');
+            if (!toggle) return;
+            const wrapper = toggle.querySelector('.toggle-wrapper');
+            const makeActive = !wrapper.classList.contains('active');
+            const count = parseInt(toggle.dataset.count) || 0;
+            if (!makeActive) {
+                const name = document.createElement('div');
+                name.textContent = toggle.dataset.name;
+                const result = await Swal.fire({
+                    title: 'Kategori pasife alınsın mı?',
+                    html: '<b>' + name.innerHTML + '</b> kategorisi' + (count > 0 ? ' ve içindeki <b>' + count + ' yazı</b>' : '') +
+                          ' sitede gizlenecek.<br><small>Yazılar silinmez; kategoriyi tekrar aktif yaptığında geri gelirler.</small>',
+                    icon: 'warning', showCancelButton: true, confirmButtonColor: '#d33', cancelButtonColor: '#3085d6',
+                    confirmButtonText: 'Evet, pasife al', cancelButtonText: 'Vazgeç'
+                });
+                if (!result.isConfirmed) return;
+            }
+            const res = await fetch('/AdminBlog/KategoriDurum', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: parseInt(toggle.dataset.id), status: makeActive })
+            }).then(r => r.json()).catch(() => ({ success: false }));
+            if (!res.success) {
+                Swal.fire({ icon: 'error', title: 'Hata!', text: 'Durum güncellenemedi.' });
+                return;
+            }
+            wrapper.classList.toggle('active', makeActive);
+            toggle.querySelector('.status-label span').textContent = makeActive ? 'Aktif' : 'Pasif';
+            const row = toggle.closest('tr');
+            row.classList.toggle('table-secondary', !makeActive);
+            row.classList.toggle('text-muted', !makeActive);
+            row.querySelector('.view-link').classList.toggle('disabled', !makeActive);
+            Swal.fire({ icon: 'success', title: makeActive ? 'Kategori aktif' : 'Kategori pasife alındı', timer: 1200, showConfirmButton: false });
+        });
+
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            clearErrors();
+            if (!FormRules.validate(form)) return;
+            $('btnSave').disabled = true;
+            const res = await fetch('/AdminBlog/KategoriKaydet', { method: 'POST', body: new FormData(form) })
+                .then(r => r.json()).catch(() => ({ success: false, message: 'Sunucuya ulaşılamadı.' }));
+            $('btnSave').disabled = false;
+            if (res.success) {
+                sessionStorage.setItem('swalType', 'success');
+                sessionStorage.setItem('swalMessage', $('Id').value === '0' ? 'Kategori eklendi.' : 'Kategori güncellendi.');
+                location.reload();
+                return;
+            }
+            if (res.errors) {
+                Object.keys(res.errors).forEach(function (key) {
+                    // Anonymous-object errors come back camelCased ("slug"); field ids are PascalCase.
+                    const k = key.charAt(0).toUpperCase() + key.slice(1);
+                    const el = $(k);
+                    if (el) FormRules.show(form, el, res.errors[key]);
+                });
+            } else {
+                Swal.fire({ icon: 'error', title: 'Hata!', text: res.message || 'Kategori kaydedilemedi.' });
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', function () {
+            const type = sessionStorage.getItem('swalType'), message = sessionStorage.getItem('swalMessage');
+            if (type && message) {
+                Swal.fire({ icon: type, title: type === 'success' ? 'Başarılı!' : 'Hata!', text: message, timer: 2000, showConfirmButton: false });
+                sessionStorage.removeItem('swalType'); sessionStorage.removeItem('swalMessage');
+            }
+        });
+    })();
+</script>

@@ -10,8 +10,13 @@ namespace MyWebSite.Classes
             ActionExecutedContext executed = await next();
             HttpRequest request = context.HttpContext.Request;
             bool isWrite = !HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method);
-            if (isWrite && executed.Exception == null && context.HttpContext.User.IsInRole("Admin"))
+            bool skip = context.ActionDescriptor.EndpointMetadata.OfType<SkipSiteCacheInvalidationAttribute>().Any();
+            if (isWrite && !skip && executed.Exception == null && context.HttpContext.User.IsInRole("Admin"))
                 SiteCache.Invalidate();
         }
     }
+
+    // Admin POSTs that do not change public content (e.g. Markdown preview, uploading media before the post is saved).
+    [AttributeUsage(AttributeTargets.Method)]
+    public sealed class SkipSiteCacheInvalidationAttribute : Attribute { }
 }

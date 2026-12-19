@@ -18,6 +18,8 @@ namespace MyWebSite.Classes
         // result is not smaller, so the caller keeps serving the original JPEG/PNG.
         public static byte[]? ToWebp(byte[] src, int quality = 78)
         {
+            // GIF: SKBitmap decodes only the first frame, so an animated GIF would turn into a still image.
+            if (src.Length >= 4 && src[0] == 'G' && src[1] == 'I' && src[2] == 'F' && src[3] == '8') return null;
             try
             {
                 using SkiaSharp.SKBitmap? bitmap = SkiaSharp.SKBitmap.Decode(src);
@@ -76,7 +78,8 @@ namespace MyWebSite.Classes
             }
         }
 
-        // Downscale to maxWidth and re-encode (JPEG, PNG if the image has transparency). Returns the original if not smaller.
+        // Downscale to maxWidth and re-encode (JPEG, or PNG if it has transparency or PNG is smaller).
+        // An image that is not too wide keeps its original bytes when re-encoding does not make it smaller.
         // Falls back to the original bytes on non-Windows hosts or when decoding fails.
         public static (byte[] Data, string ContentType) ShrinkImage(byte[] src, int maxWidth, long quality = 80)
         {
@@ -117,9 +120,18 @@ namespace MyWebSite.Classes
                     bmp.Save(output, jpeg, ep);
                 }
                 byte[] resized = output.ToArray();
-                // Keep the original if re-encoding did not make it smaller.
-                return resized.Length < src.Length
-                    ? (resized, hasAlpha ? "image/png" : "image/jpeg")
+                string resizedType = hasAlpha ? "image/png" : "image/jpeg";
+                bool downscaled = width < img.Width;
+                // Flat images (screenshots, diagrams) are often smaller as PNG than as JPEG.
+                if (downscaled && !hasAlpha)
+                {
+                    using MemoryStream pngOut = new();
+                    bmp.Save(pngOut, ImageFormat.Png);
+                    if (pngOut.Length < resized.Length) { resized = pngOut.ToArray(); resizedType = "image/png"; }
+                }
+                // Too wide: always use the downscaled image. Otherwise keep the original if re-encoding did not make it smaller.
+                return downscaled || resized.Length < src.Length
+                    ? (resized, resizedType)
                     : (src, originalType);
             }
             catch (Exception ex)

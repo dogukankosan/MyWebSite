@@ -30,6 +30,13 @@
             font-size: 1.5rem;
         }
 
+    /* Admin table theme paints .card-footer white, which hid the white "Detaylar" links on the colored cards. */
+    .card[class*="bg-"] > .card-footer {
+        background: rgba(0, 0, 0, .15) !important;
+        border-top-color: rgba(255, 255, 255, .15);
+        color: #fff;
+    }
+
     .bg-gradient-purple {
         background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%) !important;
         color: white;
@@ -198,6 +205,129 @@
                 <i class="fas fa-angle-right"></i>
             </div>
         </div>
+    </div>
+</div>
+
+<!-- BLOG -->
+@{
+    var blog = Model.Blog;
+    var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+}
+<h4 class="mt-2 mb-3"><i class="fas fa-blog me-1"></i> Blog</h4>
+@if (blog.PendingCommentCount > 0)
+{
+    <div class="alert alert-warning d-flex align-items-center justify-content-between">
+        <span><i class="fas fa-comment-dots me-1"></i> Onay bekleyen <b>@blog.PendingCommentCount</b> yorum var.</span>
+        <a class="btn btn-sm btn-warning" href="/AdminBlog/Yorumlar">Yorumlara git</a>
+    </div>
+}
+<div class="row">
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card bg-gradient-purple text-white h-100">
+            <div class="card-body">
+                <span>Yayındaki Yazı <b>(@blog.VisiblePostCount)</b><br /><small class="fw-normal">Toplam @blog.PostCount · Taslak @blog.DraftPostCount · @blog.ActiveCategoryCount kategori</small></span>
+                <i class="fas fa-file-alt"></i>
+            </div>
+            <div class="card-footer d-flex align-items-center justify-content-between">
+                <a class="small text-white stretched-link" href="/AdminBlog/Liste">Detaylar</a>
+                <i class="fas fa-angle-right"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card bg-primary text-white h-100">
+            <div class="card-body">
+                <span>Toplam Görüntülenme <b>(@blog.ViewCount.ToString("N0", tr))</b><br /><small class="fw-normal">Botlar ve tekrarlar sayılmaz</small></span>
+                <i class="fas fa-eye"></i>
+            </div>
+            <div class="card-footer d-flex align-items-center justify-content-between">
+                <a class="small text-white stretched-link" href="#blogTopPosts">En çok okunanlar</a>
+                <i class="fas fa-angle-down"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card bg-danger text-white h-100">
+            <div class="card-body">
+                <span>Beğeni <b>(@blog.LikeCount.ToString("N0", tr))</b><br /><small class="fw-normal">Dosya indirme @blog.FileDownloadCount.ToString("N0", tr)</small></span>
+                <i class="fas fa-heart"></i>
+            </div>
+            <div class="card-footer d-flex align-items-center justify-content-between">
+                <a class="small text-white stretched-link" href="/AdminBlog/Liste">Detaylar</a>
+                <i class="fas fa-angle-right"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card bg-gradient-green text-white h-100">
+            <div class="card-body">
+                <span>Yorum <b>(@blog.ApprovedCommentCount)</b><br /><small class="fw-normal">Onay bekleyen @blog.PendingCommentCount</small></span>
+                <i class="fas fa-comments"></i>
+            </div>
+            <div class="card-footer d-flex align-items-center justify-content-between">
+                <a class="small text-white stretched-link" href="/AdminBlog/Yorumlar">Detaylar</a>
+                <i class="fas fa-angle-right"></i>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-4" id="blogTopPosts">
+    <div class="card-header"><i class="fas fa-chart-line me-1"></i> En Çok Okunan Yazılar</div>
+    <div class="card-body p-0">
+        @if (Model.BlogTopPosts.Count == 0)
+        {
+            <p class="text-muted p-3 mb-0">Henüz blog yazısı yok. <a href="/AdminBlog/Ekle">İlk yazıyı ekle</a></p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Yazı</th>
+                            <th>Kategori</th>
+                            <th class="text-end">Görüntülenme</th>
+                            <th class="text-end">Beğeni</th>
+                            <th class="text-end">Yorum</th>
+                            <th class="text-end">İndirme</th>
+                            <th>Yayın</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{ int rank = 0; }
+                        @foreach (var p in Model.BlogTopPosts)
+                        {
+                            rank++;
+                            <tr>
+                                <td>@rank</td>
+                                <td>
+                                    <a href="/AdminBlog/Duzenle/@p.Id">@p.Title</a>
+                                    @if (!p.IsVisible)
+                                    {
+                                        <span class="badge bg-secondary ms-1">Sitede değil</span>
+                                    }
+                                </td>
+                                <td>@(p.CategoryName ?? "—")</td>
+                                <td class="text-end fw-bold">@p.ViewCount.ToString("N0", tr)</td>
+                                <td class="text-end">@p.LikeCount.ToString("N0", tr)</td>
+                                <td class="text-end">@p.CommentCount</td>
+                                <td class="text-end">@p.DownloadCount.ToString("N0", tr)</td>
+                                <td class="text-nowrap">@(p.PublishedUtc?.ToLocalTime().ToString("dd.MM.yyyy") ?? "—")</td>
+                                <td>
+                                    @if (p.IsVisible)
+                                    {
+                                        <a class="btn btn-sm btn-outline-primary" href="/Blog/@p.Slug" target="_blank" rel="noopener" title="Sitede gör"><i class="fas fa-external-link-alt"></i></a>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
     </div>
 </div>
 

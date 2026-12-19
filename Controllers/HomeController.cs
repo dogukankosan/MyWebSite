@@ -15,47 +15,25 @@ namespace MyWebSite.Controllers
     {
         private readonly HomeDataService _data;
         private readonly BackgroundTaskQueue _background;
-        private readonly ITimeLimitedDataProtector _captchaProtector;
-        private readonly IMemoryCache _cache;
-        private static readonly TimeSpan CaptchaLifetime = TimeSpan.FromMinutes(10);
-        public HomeController(HomeDataService data, BackgroundTaskQueue background, IDataProtectionProvider dp, IMemoryCache cache)
+        private readonly MathCaptcha _captcha;
+        public HomeController(HomeDataService data, BackgroundTaskQueue background, MathCaptcha captcha)
         {
             _data = data;
             _background = background;
-            _captchaProtector = dp.CreateProtector("ContactCaptcha").ToTimeLimitedDataProtector();
-            _cache = cache;
+            _captcha = captcha;
         }
 
-        // Math captcha: the answer travels only inside an encrypted, time-limited token, so it is checked server-side.
+        // Math captcha (contact form and blog comments): checked server-side, see MathCaptcha.
         [HttpGet("Home/Captcha")]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public IActionResult Captcha()
         {
-            int a, b, answer; string op;
-            switch (Random.Shared.Next(3))
-            {
-                case 0: a = Random.Shared.Next(1, 21); b = Random.Shared.Next(1, 11); answer = a + b; op = "+"; break;
-                case 1: a = Random.Shared.Next(1, 21); b = Random.Shared.Next(1, 11); if (a < b) (a, b) = (b, a); answer = a - b; op = "-"; break;
-                default: a = Random.Shared.Next(1, 11); b = Random.Shared.Next(1, 11); answer = a * b; op = "×"; break;
-            }
-            string token = _captchaProtector.Protect($"{answer}|{Guid.NewGuid():N}", CaptchaLifetime);
-            return Json(new { question = $"{a} {op} {b}", token });
+            (string question, string token) = _captcha.Create();
+            return Json(new { question, token });
         }
 
         // Valid once: a solved token cannot be replayed.
-        private bool VerifyCaptcha(string? token, int? answer)
-        {
-            if (string.IsNullOrEmpty(token) || answer is null) return false;
-            string payload;
-            try { payload = _captchaProtector.Unprotect(token); }
-            catch { return false; } // tampered or expired
-            if (!_cache.TryGetValue("captcha:" + token, out _))
-            {
-                _cache.Set("captcha:" + token, true, CaptchaLifetime);
-                return int.TryParse(payload.Split('|')[0], out int expected) && expected == answer;
-            }
-            return false;
-        }
+        private bool VerifyCaptcha(string? token, int? answer) => _captcha.Verify(token, answer);
 
         private string? ClientIp => HttpContext.Connection.RemoteIpAddress?.ToString();
         private string UserAgent
@@ -253,15 +231,7 @@ namespace MyWebSite.Controllers
             await LoadBasicAboutDataAsync();
             return View();
         }
-        [AllowAnonymous]
-        [HttpGet]
-        [Route("Blog")]
-        public async Task<IActionResult> Blog()
-        {
-            await LoadBasicAboutDataAsync();
-            return View();
-        }
-        // Shared by Index / Blog / policy pages. Cached in HomeDataService (no image blobs loaded).
+        // Shared by Index / policy pages (the blog uses BlogController + BlogDataService). Cached in HomeDataService (no image blobs loaded).
         private async Task LoadBasicAboutDataAsync()
         {
             try

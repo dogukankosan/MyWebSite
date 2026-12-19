@@ -1,0 +1,319 @@
+@model BlogPostViewModel
+@using MyWebSite.Classes
+@using R = MyWebSite.Business.BlogRules
+@{
+    Layout = "_BlogLayout";
+    BlogPostDetail p = Model.Post;
+    string name = (string?)ViewBag.AboutName ?? string.Empty;
+    string root = SiteInfo.BaseUrl;
+    string url = $"{root}/Blog/{p.Slug}";
+    string title = $"{p.Title} | {name}";
+    string image = p.CoverMediaId is int cover ? $"{root}/img/blog/{cover}"
+                 : !string.IsNullOrEmpty((string?)ViewBag.Picture1) ? root + ViewBag.Picture1 : root + "/icon-512.png";
+    DateTime published = p.DisplayDateUtc;
+    bool updated = (p.UpdatedUtc - published).TotalHours > 24;
+    string shareText = Uri.EscapeDataString(p.Title);
+    string shareUrl = Uri.EscapeDataString(url);
+}
+@section Head {
+    <title>@title</title>
+    <meta name="description" content="@p.Summary" />
+    <meta name="author" content="@name" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    @if (p.Tags.Count > 0) { <meta name="keywords" content="@string.Join(", ", p.Tags.Select(t => t.Name))" /> }
+    <link rel="canonical" href="@url" />
+    <meta property="og:type" content="article" />
+    <meta property="og:locale" content="tr_TR" />
+    <meta property="og:site_name" content="@name" />
+    <meta property="og:title" content="@p.Title" />
+    <meta property="og:description" content="@p.Summary" />
+    <meta property="og:url" content="@url" />
+    <meta property="og:image" content="@image" />
+    <meta property="og:image:alt" content="@p.Title" />
+    <meta property="article:published_time" content="@published.ToString("yyyy-MM-ddTHH:mm:ssZ")" />
+    <meta property="article:modified_time" content="@p.UpdatedUtc.ToString("yyyy-MM-ddTHH:mm:ssZ")" />
+    <meta property="article:author" content="@name" />
+    @if (p.CategoryName != null) { <meta property="article:section" content="@p.CategoryName" /> }
+    @foreach (BlogTagItem t in p.Tags) { <meta property="article:tag" content="@t.Name" /> }
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="@p.Title" />
+    <meta name="twitter:description" content="@p.Summary" />
+    <meta name="twitter:image" content="@image" />
+    @if (p.CoverMediaId is int coverPreload) { <link rel="preload" as="image" href="/img/blog/@coverPreload" fetchpriority="high" /> }
+    @{
+        object postLd = new Dictionary<string, object?>
+        {
+            ["@context"] = "https://schema.org",
+            ["@type"] = "BlogPosting",
+            ["mainEntityOfPage"] = new Dictionary<string, object?> { ["@type"] = "WebPage", ["@id"] = url },
+            ["headline"] = p.Title.Length > 110 ? p.Title[..110] : p.Title,
+            ["description"] = p.Summary,
+            ["image"] = new[] { image },
+            ["datePublished"] = published.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+            ["dateModified"] = p.UpdatedUtc.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+            ["author"] = new Dictionary<string, object?> { ["@type"] = "Person", ["name"] = name, ["url"] = root + "/" },
+            ["publisher"] = new Dictionary<string, object?>
+            {
+                ["@type"] = "Person", ["name"] = name, ["url"] = root + "/",
+                ["logo"] = new Dictionary<string, object?> { ["@type"] = "ImageObject", ["url"] = root + "/icon-512.png" }
+            },
+            ["inLanguage"] = "tr-TR",
+            ["articleSection"] = p.CategoryName,
+            ["keywords"] = p.Tags.Count > 0 ? string.Join(", ", p.Tags.Select(t => t.Name)) : null,
+            ["wordCount"] = p.WordCount,
+            ["timeRequired"] = $"PT{p.ReadingMinutes}M",
+            ["commentCount"] = p.Comments.Count,
+            ["interactionStatistic"] = new[]
+            {
+                new Dictionary<string, object?> { ["@type"] = "InteractionCounter", ["interactionType"] = "https://schema.org/LikeAction", ["userInteractionCount"] = Model.Stats.LikeCount },
+                new Dictionary<string, object?> { ["@type"] = "InteractionCounter", ["interactionType"] = "https://schema.org/CommentAction", ["userInteractionCount"] = p.Comments.Count }
+            }
+        };
+        List<(string Name, string Url)> crumbs = new() { ("Ana Sayfa", root + "/"), ("Blog", root + "/Blog") };
+        if (p.CategorySlug != null) crumbs.Add((p.CategoryName!, $"{root}/Blog/kategori/{p.CategorySlug}"));
+        crumbs.Add((p.Title, url));
+        object breadcrumbLd = new Dictionary<string, object?>
+        {
+            ["@context"] = "https://schema.org",
+            ["@type"] = "BreadcrumbList",
+            ["itemListElement"] = crumbs.Select((c, i) => new Dictionary<string, object?>
+            {
+                ["@type"] = "ListItem", ["position"] = i + 1, ["name"] = c.Name, ["item"] = c.Url
+            }).ToList()
+        };
+    }
+    <script type="application/ld+json">@Html.Raw(BlogView.JsonLd(postLd))</script>
+    <script type="application/ld+json">@Html.Raw(BlogView.JsonLd(breadcrumbLd))</script>
+}
+@section Styles {
+    <link rel="stylesheet" href="~/vendor/highlight/vs2015.min.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/blog-content.css" asp-append-version="true" />
+}
+
+<div class="reading-progress" aria-hidden="true"><span id="readingProgress"></span></div>
+
+<article class="post">
+    <header class="post-header">
+        <div class="container narrow">
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb blog-breadcrumb">
+                    <li class="breadcrumb-item"><a href="/">Ana Sayfa</a></li>
+                    <li class="breadcrumb-item"><a href="/Blog">Blog</a></li>
+                    @if (p.CategorySlug != null)
+                    {
+                        <li class="breadcrumb-item"><a href="/Blog/kategori/@p.CategorySlug">@p.CategoryName</a></li>
+                    }
+                    else if (p.Tags.Count > 0)
+                    {
+                        <li class="breadcrumb-item"><a href="/Blog/etiket/@p.Tags[0].Slug">#@p.Tags[0].Name</a></li>
+                    }
+                </ol>
+            </nav>
+            @if (p.CategorySlug != null)
+            {
+                <a href="/Blog/kategori/@p.CategorySlug" class="post-card-category post-category">@p.CategoryName</a>
+            }
+            <h1 class="post-title">@p.Title</h1>
+            <p class="post-lead">@p.Summary</p>
+            <div class="post-meta post-meta-lg">
+                <span class="author">
+                    @if (!string.IsNullOrEmpty((string?)ViewBag.Picture1))
+                    {
+                        <img src="@ViewBag.Picture1" alt="" width="34" height="34" />
+                    }
+                    <span>@name</span>
+                </span>
+                <time datetime="@published.ToString("yyyy-MM-ddTHH:mm:ssZ")"><i class="bi bi-calendar3"></i> @BlogDataService.ToLocal(published).ToString("d MMMM yyyy")</time>
+                @if (updated)
+                {
+                    <time datetime="@p.UpdatedUtc.ToString("yyyy-MM-ddTHH:mm:ssZ")" title="Son güncelleme"><i class="bi bi-arrow-repeat"></i> @BlogDataService.ToLocal(p.UpdatedUtc).ToString("d MMMM yyyy")</time>
+                }
+                <span><i class="bi bi-clock"></i> @p.ReadingMinutes dk okuma</span>
+                <span title="Görüntülenme"><i class="bi bi-eye"></i> @Model.Stats.ViewCount</span>
+                <a href="#yorumlar" title="Yorumlar"><i class="bi bi-chat"></i> @p.Comments.Count</a>
+            </div>
+            @if (p.Tags.Count > 0)
+            {
+                <div class="post-card-tags mt-3">
+                    @foreach (BlogTagItem t in p.Tags)
+                    {
+                        <a href="/Blog/etiket/@t.Slug" rel="tag">#@t.Name</a>
+                    }
+                </div>
+            }
+        </div>
+    </header>
+
+    @if (p.CoverMediaId is int coverId)
+    {
+        <div class="container narrow">
+            <figure class="post-cover">
+                <img src="/img/blog/@coverId" alt="@p.Title" fetchpriority="high" decoding="async" />
+            </figure>
+        </div>
+    }
+
+    <div class="container post-layout @(p.Toc.Count >= 2 ? "has-toc" : "")">
+        @if (p.Toc.Count >= 2)
+        {
+            <aside class="post-toc" aria-label="İçindekiler">
+                <details open>
+                    <summary>İçindekiler</summary>
+                    <ol>
+                        @foreach (BlogTocItem item in p.Toc)
+                        {
+                            <li class="toc-l@(item.Level)"><a href="#@item.Id">@item.Text</a></li>
+                        }
+                    </ol>
+                </details>
+            </aside>
+        }
+
+        <div class="post-main">
+            <div class="post-content" id="postContent">
+                @Html.Raw(p.ContentHtml)
+            </div>
+
+            @if (p.Files.Count > 0)
+            {
+                <section class="post-files" aria-labelledby="eklerBaslik">
+                    <h2 id="eklerBaslik"><i class="bi bi-paperclip"></i> Ekler</h2>
+                    <ul>
+                        @foreach (BlogMediaItem f in p.Files)
+                        {
+                            <li>
+                                <a href="/Blog/dosya/@f.Id" rel="nofollow" download>
+                                    <i class="bi @BlogView.FileIcon(f.FileName)"></i>
+                                    <span class="file-name">@f.FileName</span>
+                                    <span class="file-size">@BlogView.FileSize(f.SizeBytes)</span>
+                                    <i class="bi bi-download ms-auto"></i>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+
+            <div class="post-actions">
+                <button type="button" class="like-btn @(Model.Stats.LikedByMe ? "liked" : "")" id="likeBtn" data-id="@p.Id" aria-pressed="@(Model.Stats.LikedByMe ? "true" : "false")">
+                    <i class="bi @(Model.Stats.LikedByMe ? "bi-heart-fill" : "bi-heart")"></i>
+                    <span class="like-label">@(Model.Stats.LikedByMe ? "Beğendin" : "Beğen")</span>
+                    <span class="like-count" id="likeCount">@Model.Stats.LikeCount</span>
+                </button>
+                <div class="share">
+                    <span class="share-label">Paylaş:</span>
+                    <a href="https://www.linkedin.com/sharing/share-offsite/?url=@shareUrl" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn'de paylaş"><i class="bi bi-linkedin"></i></a>
+                    <a href="https://x.com/intent/post?text=@shareText&url=@shareUrl" target="_blank" rel="noopener noreferrer" aria-label="X'te paylaş"><i class="bi bi-twitter-x"></i></a>
+                    <a href="https://wa.me/?text=@(shareText)%20@(shareUrl)" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp ile paylaş"><i class="bi bi-whatsapp"></i></a>
+                    <button type="button" id="copyLink" data-url="@url" aria-label="Bağlantıyı kopyala"><i class="bi bi-link-45deg"></i></button>
+                </div>
+            </div>
+
+            @if (p.Previous != null || p.Next != null)
+            {
+                <nav class="post-nav" aria-label="Diğer yazılar">
+                    @if (p.Previous != null)
+                    {
+                        <a href="/Blog/@p.Previous.Slug" class="prev"><small><i class="bi bi-arrow-left"></i> Önceki yazı</small><span>@p.Previous.Title</span></a>
+                    }
+                    else { <span></span> }
+                    @if (p.Next != null)
+                    {
+                        <a href="/Blog/@p.Next.Slug" class="next"><small>Sonraki yazı <i class="bi bi-arrow-right"></i></small><span>@p.Next.Title</span></a>
+                    }
+                </nav>
+            }
+
+            @if (p.Related.Count > 0)
+            {
+                <section class="related" aria-labelledby="ilgiliBaslik">
+                    <h2 id="ilgiliBaslik">İlgili yazılar</h2>
+                    <div class="row g-3">
+                        @foreach (BlogPostListItem r in p.Related)
+                        {
+                            <div class="col-md-4">
+                                <a href="/Blog/@r.Slug" class="related-card">
+                                    <span class="related-title">@r.Title</span>
+                                    <small><i class="bi bi-clock"></i> @r.ReadingMinutes dk · @BlogDataService.ToLocal(r.DisplayDateUtc).ToString("d MMM yyyy")</small>
+                                </a>
+                            </div>
+                        }
+                    </div>
+                </section>
+            }
+
+            <section class="comments" id="yorumlar" aria-labelledby="yorumBaslik">
+                <h2 id="yorumBaslik"><i class="bi bi-chat-left-text"></i> Yorumlar <span class="count">@p.Comments.Count</span></h2>
+                @if (p.Comments.Count == 0)
+                {
+                    <p class="text-secondary">Henüz yorum yok. İlk yorumu sen yaz.</p>
+                }
+                else
+                {
+                    <ol class="comment-list">
+                        @foreach (BlogCommentItem c in p.Comments)
+                        {
+                            <li class="comment" id="yorum-@c.Id">
+                                <div class="comment-avatar" aria-hidden="true">@(c.Name.Length > 0 ? c.Name[..1].ToUpper(new System.Globalization.CultureInfo("tr-TR")) : "?")</div>
+                                <div class="comment-main">
+                                    <div class="comment-head"><strong>@c.Name</strong> <time datetime="@c.CreatedUtc.ToString("yyyy-MM-ddTHH:mm:ssZ")">@BlogDataService.ToLocal(c.CreatedUtc).ToString("d MMMM yyyy HH:mm")</time></div>
+                                    <div class="comment-body">@Html.Raw(BlogView.CommentHtml(c.Body))</div>
+                                </div>
+                            </li>
+                        }
+                    </ol>
+                }
+
+                <form class="comment-form" id="commentForm" data-id="@p.Id" novalidate>
+                    <h3>Yorum yaz</h3>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="cName" class="form-label">İsim</label>
+                            <input type="text" class="form-control" id="cName" name="Name" autocomplete="name"
+                                   data-rules required minlength="@R.CommentNameMin" maxlength="@R.CommentNameMax" data-pattern="@R.CommentNamePattern"
+                                   data-msg-required="@R.CommentNameRequired" data-msg-length="@R.CommentNameLength" data-msg-pattern="@R.CommentNamePatternMessage" />
+                            <div class="invalid-feedback" data-error-for="Name"></div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="cCaptcha" class="form-label">Güvenlik sorusu: <strong id="captchaQuestion">…</strong> = ?</label>
+                            <div class="input-group">
+                                <input type="number" class="form-control" id="cCaptcha" name="MathCaptcha" inputmode="numeric"
+                                       data-rules required data-error-key="MathCaptcha" data-msg-required="Güvenlik sorusunun cevabını yazın." data-msg-range="Cevap bir tam sayı olmalıdır." />
+                                <button type="button" class="btn btn-theme-outline" id="captchaRefresh" aria-label="Yeni soru"><i class="bi bi-arrow-clockwise"></i></button>
+                            </div>
+                            <input type="hidden" name="CaptchaToken" id="captchaToken" />
+                            <div class="invalid-feedback d-block" data-error-for="MathCaptcha"></div>
+                        </div>
+                        <div class="col-12">
+                            <label for="cBody" class="form-label">Yorum</label>
+                            <textarea class="form-control" id="cBody" name="Body" rows="4"
+                                      data-rules required minlength="@R.CommentBodyMin" maxlength="@R.CommentBodyMax"
+                                      data-msg-required="@R.CommentBodyRequired" data-msg-length="@R.CommentBodyLength"></textarea>
+                            <div class="d-flex justify-content-between">
+                                <div class="invalid-feedback d-block" data-error-for="Body"></div>
+                                <small class="text-secondary ms-auto" id="cBodyCount">0/@R.CommentBodyMax</small>
+                            </div>
+                        </div>
+                        @* Honeypot: hidden from people, bots fill it in. *@
+                        <div class="hp" aria-hidden="true"><label>Web sitesi <input type="text" name="website" tabindex="-1" autocomplete="off" /></label></div>
+                        <div class="col-12 d-flex flex-wrap align-items-center gap-3">
+                            <button type="submit" class="btn btn-warning fw-semibold" id="commentSubmit"><i class="bi bi-send"></i> Gönder</button>
+                            <small class="text-secondary">Yorumlar onaylandıktan sonra yayınlanır. Adın ve yorumun herkese açık görünür; IP adresin yalnızca kötüye kullanımı önlemek için saklanır. <a href="/Gizlilik-Politikasi">Gizlilik Politikası</a></small>
+                        </div>
+                    </div>
+                </form>
+            </section>
+        </div>
+    </div>
+</article>
+
+<div class="lightbox" id="lightbox" hidden><img alt="" /></div>
+
+@section Scripts {
+    <script src="~/vendor/highlight/highlight.min.js" asp-append-version="true" defer></script>
+    <script src="~/vendor/highlight/languages/powershell.min.js" asp-append-version="true" defer></script>
+    <script src="~/vendor/highlight/languages/dos.min.js" asp-append-version="true" defer></script>
+    <script src="~/js/blog-code.js" asp-append-version="true" defer></script>
+    <script src="~/js/form-rules.js" asp-append-version="true" defer></script>
+    <script src="~/js/blog.js" asp-append-version="true" defer></script>
+}

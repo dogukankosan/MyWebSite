@@ -197,6 +197,11 @@ namespace MyWebSite.Classes
                 // Admin panel: inactive projects too. Only reachable through the [Authorize] AdminProjects controller.
                 "project-admin" => ("SELECT ProjectImg FROM Projects WHERE ID = @Id", 800),
                 "cert" => ("SELECT CertificateThumbnail FROM dbo.Certificates WHERE Id = @Id AND IsActive = 1", 1000),
+                // Images of posts shown on the site (BlogDataService.VisibleFilter).
+                "blog" => ($"SELECT m.Data FROM dbo.BlogMedia m JOIN dbo.BlogPost p ON p.Id = m.PostId WHERE m.Id = @Id AND m.Kind = 1 AND {BlogDataService.VisibleFilter}", BlogUpload.ImageMaxWidth),
+                "blog-thumb" => ($"SELECT m.Data FROM dbo.BlogMedia m JOIN dbo.BlogPost p ON p.Id = m.PostId WHERE m.Id = @Id AND m.Kind = 1 AND {BlogDataService.VisibleFilter}", 720),
+                // Admin editor: drafts and unsaved uploads too. Only reachable through the [Authorize] AdminBlog controller.
+                "blog-admin" => ("SELECT Data FROM dbo.BlogMedia WHERE Id = @Id AND Kind = 1", BlogUpload.ImageMaxWidth),
                 _ => (string.Empty, 0)
             };
             if (sql.Length == 0) return null;
